@@ -152,6 +152,8 @@ class StallRegionEditor(
         return writer.delete(id) { stalls.deleteIfUnowned(stall.id) }
     }
 
+    internal fun auditOverlaps(): Pair<String, StallRegionOverlap.AuditReport?> = writer.auditOverlaps()
+
     @EventHandler
     fun onSelect(event: PlayerInteractEvent) {
         val player = event.player

@@ -322,3 +322,5 @@ Weekly solo award attribution reads the stall owner's current Paper name on the 
 ## Safe stall region removal and overlap rejection (REQ-415)
 
 /em region delete <stallId> removes the exact canonical WorldGuard root and __air_ children and unregisters the Market stall only when its state is UNOWNED. The repository refuses deletion when SQL foreign keys or retained access/auction-award references exist. WorldGuard state is restored if Market unregistering fails. Region edits reject air volumes intersecting another registered stall footprint.
+
+`/em region audit` is a read-only operator check for overlaps already present in WorldGuard. It compares logical stalls using their actual regions, treats air pieces as the geometry when present, allows vertically stacked regions with disjoint Y ranges, and reports pairs that exceed its bounded legacy-shape scan budget as unverified. It never edits or deletes regions.

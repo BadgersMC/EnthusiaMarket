@@ -10,6 +10,15 @@ SYSTEM SHALL remove only an `UNOWNED` stall with no persisted references,
 remove its exact WorldGuard root and air-piece regions, and restore the
 WorldGuard regions if the Market record cannot be removed.
 
+## REQ-416 - Audit existing stall-region overlaps
+
+**Event-driven.** WHEN an authorized operator runs `/em region audit`, THE
+SYSTEM SHALL report every pair of canonical stall regions whose actual
+WorldGuard volumes share one or more blocks. The report SHALL identify legacy
+region pairs it cannot safely inspect within the bounded scan budget, and SHALL
+only report a clear audit when every canonical stall pair was checked. The
+audit SHALL NOT modify region geometry.
+
 ## REQ-394 - Optional history pages
 
 **Event-driven.** WHEN a player invokes shop history, all, today, or a complete

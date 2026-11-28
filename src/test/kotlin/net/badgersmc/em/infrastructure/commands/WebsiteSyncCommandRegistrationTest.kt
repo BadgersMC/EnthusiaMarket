@@ -26,6 +26,7 @@ class WebsiteSyncCommandRegistrationTest {
         assertTrue("websync status" in paths)
         assertTrue("websync secret" in paths)
         assertTrue("websync retry" in paths)
+        assertTrue("region audit" in paths)
     }
 
     @Test

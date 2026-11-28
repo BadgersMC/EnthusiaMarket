@@ -899,6 +899,32 @@ class AdminCommands(
         sender.sendMessage(lang.msg(editor.delete(stallId)))
     }
 
+    @Subcommand("region audit")
+    @Permission("enthusiamarket.admin.region")
+    fun regionAudit(@Context sender: CommandSender) {
+        val editor = regionEditor ?: run { sender.sendMessage(lang.msg("stall_region.unavailable")); return }
+        val (error, report) = editor.auditOverlaps()
+        if (error.isNotEmpty()) {
+            sender.sendMessage(lang.msg(error))
+            return
+        }
+        val result = requireNotNull(report)
+        sender.sendMessage(lang.msg(
+            if (result.overlaps.isEmpty() && result.unverified.isEmpty()) "stall_region.audit_clear" else "stall_region.audit_summary",
+            "overlaps" to result.overlaps.size,
+            "unverified" to result.unverified.size,
+        ))
+        result.overlaps.take(MAX_REGION_AUDIT_LINES).forEach { (first, second) ->
+            sender.sendMessage(lang.msg("stall_region.audit_overlap", "first" to first, "second" to second))
+        }
+        result.unverified.take(MAX_REGION_AUDIT_LINES).forEach { (first, second) ->
+            sender.sendMessage(lang.msg("stall_region.audit_unverified", "first" to first, "second" to second))
+        }
+        val omitted = (result.overlaps.size - MAX_REGION_AUDIT_LINES).coerceAtLeast(0) +
+            (result.unverified.size - MAX_REGION_AUDIT_LINES).coerceAtLeast(0)
+        if (omitted > 0) sender.sendMessage(lang.msg("stall_region.audit_omitted", "count" to omitted))
+    }
+
     @Subcommand("region height")
     @Permission("enthusiamarket.admin.region")
     fun regionHeight(@Context sender: CommandSender, @Arg("topY") topY: Int) {
@@ -1088,6 +1114,7 @@ class AdminCommands(
 
     internal companion object {
         internal const val LIST_PAGE_SIZE = 6
+        private const val MAX_REGION_AUDIT_LINES = 25
         private val BULK_RENT_DURATION = Regex("^([1-9][0-9]*)([mhd])$")
 
         const val KEY_WORLD = "world"
