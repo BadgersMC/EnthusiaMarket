@@ -2,7 +2,7 @@
 
 ## Spec
 
-`/em region audit` reports overlaps already persisted in the configured Market world's canonical WorldGuard stall regions. It is read-only. New region previews and confirmations continue to reject shared interior blocks. Vertically stacked stall interiors with disjoint Y ranges are not overlaps. Legacy region pairs that exceed the bounded exact-shape scan are reported as unverified, never as a clean result.
+`/em region audit` reports overlaps already persisted in the configured Market world's canonical WorldGuard stall regions. It is read-only. New region previews trim shared interior blocks from the draft and leave existing regions unchanged. Vertically stacked stall interiors with disjoint Y ranges are not overlaps. Legacy region pairs that exceed the bounded exact-shape scan are reported as unverified, never as a clean result.
 
 ## Prove
 

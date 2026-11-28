@@ -319,8 +319,8 @@ REQ-395 keeps owner-list availability presentation separate from trade eligibili
 
 Weekly solo award attribution reads the stall owner's current Paper name on the trade thread. At startup an infrastructure adapter reads the server profile cache once for last-known names, keyed by exact UUID. Ambiguous names are ignored. The captured UUID remains the stall owner and NPC representative even when the shop was created by a different player.
 
-## Safe stall region removal and overlap rejection (REQ-415)
+## Safe stall region removal and overlap trimming (REQ-415)
 
-/em region delete <stallId> removes the exact canonical WorldGuard root and __air_ children and unregisters the Market stall only when its state is UNOWNED. The repository refuses deletion when SQL foreign keys or retained access/auction-award references exist. WorldGuard state is restored if Market unregistering fails. Region edits reject air volumes intersecting another registered stall footprint.
+`/em region delete <stallId>` removes the exact canonical WorldGuard root and `__air_` children and unregisters the Market stall only when its state is `UNOWNED`. The repository refuses deletion when SQL foreign keys or retained access/auction-award references exist. WorldGuard state is restored if Market unregistering fails. On region preview, candidate air blocks already contained by another canonical stall are removed from the draft before cuboid generation. The preview reports the number trimmed; the other stall remains untouched. An empty remainder is rejected. Confirmation revalidates and saves only if the resulting boxes and trim count still match the fresh preview.
 
 `/em region audit` is a read-only operator check for overlaps already present in WorldGuard. It compares logical stalls using their actual regions, treats air pieces as the geometry when present, allows vertically stacked regions with disjoint Y ranges, and reports pairs that exceed its bounded legacy-shape scan budget as unverified. It never edits or deletes regions.

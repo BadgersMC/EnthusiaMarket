@@ -37,14 +37,19 @@ internal class StallRegionWorldGuardWriter(
         parent: ProtectedRegion,
         manager: RegionManager,
     ): String? {
-        val blocks = scanAirVolume(draft, footprints)
-        if (blocks.isEmpty()) return "stall_region.no_air"
-        if (blocks.size > MAX_BLOCKS) return "stall_region.volume_limit"
-        val boxes = StallAirVolumeGeometry.cuboids(blocks)
+        val scannedBlocks = scanAirVolume(draft, footprints)
+        if (scannedBlocks.isEmpty()) return "stall_region.no_air"
+        if (scannedBlocks.size > MAX_BLOCKS) return "stall_region.volume_limit"
+        val trim = StallRegionOverlap.trimOverlaps(
+            draft.id, config.market.regionPrefix, config.market.parentRegion, scannedBlocks, manager.regions.values,
+        )
+        if (trim.blocks.isEmpty()) return "stall_region.all_overlapping"
+        val boxes = StallAirVolumeGeometry.cuboids(trim.blocks)
         if (boxes.isEmpty() || boxes.size > MAX_CUBOIDS) return "stall_region.shape_limit"
         if (!allBoxesInsideParent(boxes, parent)) return "stall_region.outside_parent"
         if (overlapsAnotherStall(draft, boxes, manager)) return "stall_region.overlap"
         draft.airVolume = boxes
+        draft.overlapTrimmedBlocks = trim.removedBlocks
         return null
     }
 
@@ -235,6 +240,8 @@ internal class StallRegionWorldGuardWriter(
 }
 
 internal object StallRegionOverlap {
+    data class TrimResult(val blocks: List<StallAirBlock>, val removedBlocks: Int)
+
     data class AuditReport(
         val overlaps: List<Pair<String, String>>,
         val unverified: List<Pair<String, String>>,
@@ -247,14 +254,58 @@ internal object StallRegionOverlap {
         boxes: List<StallRegionBox>,
         regions: Collection<ProtectedRegion>,
     ): Boolean {
+        val occupied = occupiedRegions(editedStallId, prefix, parentRegionId, regions)
+        return boxes.any { box -> occupied.any { region -> intersects(box, region) } }
+    }
+
+    /** Remove candidate air blocks already protected by another canonical stall; existing regions are read-only. */
+    fun trimOverlaps(
+        editedStallId: String,
+        prefix: String,
+        parentRegionId: String,
+        blocks: List<StallAirBlock>,
+        regions: Collection<ProtectedRegion>,
+    ): TrimResult {
+        val occupied = occupiedRegions(editedStallId, prefix, parentRegionId, regions)
+        if (blocks.isEmpty() || occupied.isEmpty()) return TrimResult(blocks, 0)
+        val minX = blocks.minOf(StallAirBlock::x); val maxX = blocks.maxOf(StallAirBlock::x)
+        val minY = blocks.minOf(StallAirBlock::y); val maxY = blocks.maxOf(StallAirBlock::y)
+        val minZ = blocks.minOf(StallAirBlock::z); val maxZ = blocks.maxOf(StallAirBlock::z)
+        val blocksByYAndX = blocks.groupBy(StallAirBlock::y).mapValues { (_, row) -> row.groupBy(StallAirBlock::x) }
+        val removed = mutableSetOf<StallAirBlock>()
+        occupied.forEach { region ->
+            val regionMinX = maxOf(minX, region.minimumPoint.x()); val regionMaxX = minOf(maxX, region.maximumPoint.x())
+            val regionMinY = maxOf(minY, region.minimumPoint.y()); val regionMaxY = minOf(maxY, region.maximumPoint.y())
+            val regionMinZ = maxOf(minZ, region.minimumPoint.z()); val regionMaxZ = minOf(maxZ, region.maximumPoint.z())
+            if (regionMinX <= regionMaxX && regionMinY <= regionMaxY && regionMinZ <= regionMaxZ) {
+                for (y in regionMinY..regionMaxY) {
+                    for (x in regionMinX..regionMaxX) {
+                        blocksByYAndX[y]?.get(x).orEmpty().forEach { block ->
+                            if (block !in removed && block.z in regionMinZ..regionMaxZ &&
+                                region.contains(BlockVector3.at(block.x, block.y, block.z))) {
+                                removed += block
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return TrimResult(blocks.filterNot(removed::contains), removed.size)
+    }
+
+    private fun occupiedRegions(
+        editedStallId: String,
+        prefix: String,
+        parentRegionId: String,
+        regions: Collection<ProtectedRegion>,
+    ): List<ProtectedRegion> {
         val stallPattern = Regex("${Regex.escape(prefix)}[0-9]+(?:__air_[0-9]+)?")
         val matching = regions.filter { it.id != parentRegionId && stallPattern.matches(it.id) }
         val rootsWithPieces = matching.filter { it.id.contains("__air_") }.map { it.id.substringBefore("__air_") }.toSet()
-        val occupied = matching.filter { region ->
+        return matching.filter { region ->
             val rootId = region.id.substringBefore("__air_")
             rootId != editedStallId && (region.id.contains("__air_") || rootId !in rootsWithPieces)
         }
-        return boxes.any { box -> occupied.any { region -> intersects(box, region) } }
     }
 
     fun audit(prefix: String, parentRegionId: String, regions: Collection<ProtectedRegion>): AuditReport {

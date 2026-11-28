@@ -947,7 +947,16 @@ class AdminCommands(
 
     @Subcommand("region preview")
     @Permission("enthusiamarket.admin.region")
-    fun regionPreview(@Context sender: CommandSender) = regionCommand(sender) { it.preview(sender as Player) }
+    fun regionPreview(@Context sender: CommandSender) {
+        val player = sender as? Player ?: run { sender.sendMessage(lang.msg("stall_region.player_only")); return }
+        val editor = regionEditor ?: run { sender.sendMessage(lang.msg("stall_region.unavailable")); return }
+        val result = editor.preview(player)
+        sender.sendMessage(lang.msg(result))
+        if (result == "stall_region.previewed") {
+            val trimmed = editor.overlapTrimmedBlocks(player)
+            if (trimmed > 0) sender.sendMessage(lang.msg("stall_region.overlap_trimmed", "count" to trimmed))
+        }
+    }
 
     @Subcommand("region confirm")
     @Permission("enthusiamarket.admin.region")

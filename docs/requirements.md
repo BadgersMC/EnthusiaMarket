@@ -3,12 +3,16 @@
 
 ## REQ-415 - Safe stall-region removal and non-overlap
 
-**Unwanted.** IF an operator edits a stall air volume that intersects another
-registered stall interior THEN THE SYSTEM SHALL reject the edit without
-changing either region. WHEN an operator removes a Market stall region THE
-SYSTEM SHALL remove only an `UNOWNED` stall with no persisted references,
-remove its exact WorldGuard root and air-piece regions, and restore the
-WorldGuard regions if the Market record cannot be removed.
+**Unwanted.** WHEN an operator previews a stall air volume that intersects
+another registered stall interior, THE SYSTEM SHALL remove only the shared
+blocks from the draft, report the number removed, and leave existing stall
+regions unchanged. IF no draft interior remains, THE SYSTEM SHALL reject the
+preview. Confirmation SHALL save exactly the geometry shown by a fresh preview
+and SHALL require a new preview if that geometry changes. WHEN an operator
+removes a Market stall region, THE SYSTEM SHALL remove only an `UNOWNED` stall
+with no persisted references, remove its exact WorldGuard root and air-piece
+regions, and restore the WorldGuard regions if the Market record cannot be
+removed.
 
 ## REQ-416 - Audit existing stall-region overlaps
 

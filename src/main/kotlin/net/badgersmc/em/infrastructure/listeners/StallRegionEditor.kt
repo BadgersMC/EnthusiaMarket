@@ -32,9 +32,12 @@ internal data class StallRegionDraft(
     val layers: MutableList<StallRegionLayer> = mutableListOf(StallRegionLayer()),
     var topY: Int? = null,
     var airVolume: List<StallRegionBox> = emptyList(),
+    var overlapTrimmedBlocks: Int = 0,
     var revision: Int = 0,
     var previewedRevision: Int? = null,
     var previewedAt: Instant? = null,
+    var previewedAirVolume: List<StallRegionBox>? = null,
+    var previewedTrimmedBlocks: Int? = null,
 )
 
 /** In-game polygon selection, private preview and explicit save flow (REQ-410). */
@@ -115,9 +118,14 @@ class StallRegionEditor(
 
     fun preview(player: Player): String {
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
+        clearPreview(draft)
+        draft.airVolume = emptyList()
+        draft.overlapTrimmedBlocks = 0
         writer.validate(draft)?.let { return it }
         draft.previewedRevision = draft.revision
         draft.previewedAt = Instant.now()
+        draft.previewedAirVolume = draft.airVolume.toList()
+        draft.previewedTrimmedBlocks = draft.overlapTrimmedBlocks
         renderer.render(player, draft, repeated = true)
         return "stall_region.previewed"
     }
@@ -126,6 +134,11 @@ class StallRegionEditor(
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
         if (!hasFreshPreview(draft)) return "stall_region.preview_required"
         writer.validate(draft)?.let { return it }
+        if (draft.airVolume != draft.previewedAirVolume || draft.overlapTrimmedBlocks != draft.previewedTrimmedBlocks) {
+            clearPreview(draft)
+            renderer.render(player, draft, repeated = true)
+            return "stall_region.preview_changed"
+        }
         val result = writer.save(draft)
         if (result != "stall_region.saved") return result
         drafts.remove(player.uniqueId)
@@ -182,10 +195,19 @@ class StallRegionEditor(
 
     private fun invalidate(draft: StallRegionDraft) {
         draft.revision++
+        clearPreview(draft)
+        draft.airVolume = emptyList()
+        draft.overlapTrimmedBlocks = 0
+    }
+
+    private fun clearPreview(draft: StallRegionDraft) {
         draft.previewedRevision = null
         draft.previewedAt = null
-        draft.airVolume = emptyList()
+        draft.previewedAirVolume = null
+        draft.previewedTrimmedBlocks = null
     }
+
+    fun overlapTrimmedBlocks(player: Player): Int = drafts[player.uniqueId]?.overlapTrimmedBlocks ?: 0
 
     companion object {
         private const val MAX_LAYERS = 16
