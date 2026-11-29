@@ -44,7 +44,18 @@ class WorldGuardRegionProvider(private val config: EnthusiaMarketConfig) : Regio
         }
         val bottom = pieces.minOfOrNull { it.minimumPoint.y() } ?: min.y()
         val top = pieces.maxOfOrNull { it.maximumPoint.y() + 1.0 } ?: (max.y() + 1.0)
-        return RegionProvider.Footprint(vertices, bottom.toDouble(), top.toDouble())
+        val volumes = pieces.map { piece ->
+            RegionProvider.Volume(
+                listOf(
+                    RegionProvider.Vertex(piece.minimumPoint.x().toDouble(), piece.minimumPoint.z().toDouble()),
+                    RegionProvider.Vertex(piece.maximumPoint.x() + 1.0, piece.minimumPoint.z().toDouble()),
+                    RegionProvider.Vertex(piece.maximumPoint.x() + 1.0, piece.maximumPoint.z() + 1.0),
+                    RegionProvider.Vertex(piece.minimumPoint.x().toDouble(), piece.maximumPoint.z() + 1.0),
+                ),
+                piece.minimumPoint.y().toDouble(), piece.maximumPoint.y() + 1.0,
+            )
+        }
+        return RegionProvider.Footprint(vertices, bottom.toDouble(), top.toDouble(), volumes)
     }
 
     override fun listByPrefix(world: String, prefix: String): List<RegionProvider.RegionRef> {

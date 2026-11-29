@@ -47,8 +47,8 @@ class EnthusiaMarketConfig : MarketConfigSections() {
 
     class FinderLocator {
         var enabled: Boolean = true
-        @Comment("Use minecraft:default without a custom pack. Install the supplied Nexo add-on for enthusiamarket:stall.")
-        var style: String = "minecraft:default"
+        @Comment("Install the supplied Nexo add-on for enthusiamarket:stall. Use minecraft:default if the add-on is not installed.")
+        var style: String = "enthusiamarket:stall"
         @Comment("Custom styles require a successfully loaded resource pack; otherwise use a vanilla gold icon.")
         var requireResourcePack: Boolean = true
     }

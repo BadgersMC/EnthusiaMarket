@@ -12,7 +12,8 @@ class FinderTrailTracker {
             (x - other.x) * (x - other.x) + (y - other.y) * (y - other.y) + (z - other.z) * (z - other.z))
     }
     data class Trail(val world: String, val target: Point, val expiresAt: Instant,
-                     val footprint: RegionProvider.Footprint? = null, val route: List<Point> = emptyList())
+                     val footprint: RegionProvider.Footprint? = null, val route: List<Point> = emptyList(),
+                     val arrivalFootprint: RegionProvider.Footprint? = null)
     data class RenderSettings(val budget: Int, val range: Double, val outline: FinderOutlineOptions,
                               val points: Int = 12, val pulseSpeed: Double = 0.0,
                               val feedbackWithoutOutline: Boolean = false)
@@ -68,9 +69,16 @@ class FinderTrailTracker {
                        location: Pair<String, Point>?): Point? {
         if (location?.first != entry.trail.world) return null
         val distance = location.second.distance(entry.trail.target)
-        if (!distance.isFinite() || distance > context.settings.range) return null
+        if (!distance.isFinite()) return null
         advanceRoute(entry, location.second)
-        val arrivalDistance = if (entry.routeIndex < entry.trail.route.size) maxOf(distance, 4.0) else distance
+        val insideStall = entry.trail.arrivalFootprint?.contains(
+            location.second.x, location.second.y, location.second.z) == true
+        if (distance > context.settings.range && !insideStall) return null
+        val arrivalDistance = when {
+            insideStall -> 0.0
+            entry.routeIndex < entry.trail.route.size -> maxOf(distance, 4.0)
+            else -> distance
+        }
         return location.second.takeIf { advanceArrival(entry, arrivalDistance, context) }
     }
 

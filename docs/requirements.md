@@ -23,6 +23,10 @@ region pairs it cannot safely inspect within the bounded scan budget, and SHALL
 only report a clear audit when every canonical stall pair was checked. The
 audit SHALL NOT modify region geometry.
 
+## REQ-418 - Stall-wide find guidance and locator artwork
+
+**Event-driven.** WHEN a player follows `/findstall <stall>` THE SYSTEM SHALL guide to the nearest point of that stall's actual region geometry and SHALL recognize arrival anywhere inside any volume belonging to that stall, including disjoint floor pieces. The locator SHALL use the supplied stall artwork when its Nexo add-on is installed and accepted, and SHALL retain the vanilla fallback when that resource pack is unavailable.
+
 ## REQ-394 - Optional history pages
 
 **Event-driven.** WHEN a player invokes shop history, all, today, or a complete

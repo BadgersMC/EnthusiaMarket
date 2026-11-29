@@ -1,6 +1,7 @@
 package net.badgersmc.em.infrastructure.listeners
 
 import net.badgersmc.em.application.FinderTrailTracker
+import net.badgersmc.em.application.FinderStallTarget
 import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.shop.Shop
 import net.badgersmc.em.domain.ports.RegionProvider
@@ -46,26 +47,21 @@ class FinderTrailService(
         if (!config.finderTrail.enabled) { player.sendMessage(lang.msg("finder_trail.disabled")); return }
         val shape = regions.footprint(stall.world, stall.regionId)
         val pos = player.location
-        val corner = shape?.vertices?.minByOrNull { v ->
-            val dx = v.x - pos.x
-            val dz = v.z - pos.z
-            dx * dx + dz * dz
-        }
-        if (shape == null || corner == null) {
+        val target = shape?.let { FinderStallTarget.nearest(it, pos.x, pos.y, pos.z) }
+        if (shape == null || target == null) {
             player.sendMessage(lang.msg("stall_finder.missing_region", "stall" to stall.id.value))
             return
         }
-        val y = pos.y.coerceIn(shape.minY + 0.5, shape.maxY - 0.5)
-        val target = FinderTrailTracker.Point(corner.x, y, corner.z)
         begin(player, Destination(stall.world, target, "stall_finder.started", { shape }, {
             player.sendMessage(lang.msg("stall_finder.location", "stall" to stall.id.value, "world" to stall.world,
-                "x" to floor(target.x).toInt(), "y" to floor(y).toInt(), "z" to floor(target.z).toInt()))
-        }, { navigation.startStall(player, stall.id.value) }))
+                "x" to floor(target.x).toInt(), "y" to floor(target.y).toInt(), "z" to floor(target.z).toInt()))
+        }, { navigation.startStall(player, stall.id.value) }, shape))
     }
 
     private data class Destination(
         val world: String, val target: FinderTrailTracker.Point, val startedKey: String,
         val footprint: () -> RegionProvider.Footprint?, val onOutOfRange: () -> Unit, val startHud: () -> Unit,
+        val arrivalFootprint: RegionProvider.Footprint? = null,
     )
 
     private fun begin(player: Player, destination: Destination) {
@@ -77,7 +73,8 @@ class FinderTrailService(
         }
         val trail = FinderTrailTracker.Trail(world, target,
             Instant.now(clock).plusSeconds(config.finderTrail.durationSeconds.coerceIn(1, MAX_DURATION)),
-            if (config.finderTrail.outline.enabled) footprint() else null, route(world, current, target))
+            if (config.finderTrail.outline.enabled) footprint() else null, route(world, current, target),
+            destination.arrivalFootprint)
         if (!tracker.start(player.uniqueId, trail, config.finderTrail.maxActive.coerceIn(1, MAX_ACTIVE))) {
             player.sendMessage(lang.msg("finder_trail.busy")); return
         }

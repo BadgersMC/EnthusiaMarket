@@ -26,11 +26,11 @@ finderTrail:
   maxParticlesPerRender: 200
   locator:
     enabled: true
-    style: minecraft:default
+    style: enthusiamarket:stall
     requireResourcePack: true
 ```
 
-The existing `finderTrail.outline` settings remain independent of the navigation mode. Use `enthusiamarket:stall` only after installing the supplied [Nexo add-on](../resourcepack/README.md). Missing/declined packs use a vanilla gold marker. The supplied multicolor artwork uses white waypoint tint. The bar has a fixed 9x9 icon slot and shows destinations within its normal forward-facing viewing range; direction indicators are not obstacle-aware paths.
+The existing `finderTrail.outline` settings remain independent of the navigation mode. The default custom style uses the supplied [Nexo add-on](../resourcepack/README.md). Missing/declined packs use a vanilla gold marker. Existing configs retain their saved style and must be changed to `enthusiamarket:stall` after the add-on is published. The supplied multicolor artwork uses white waypoint tint. The bar has a fixed 9x9 icon slot and shows destinations within its normal forward-facing viewing range; direction indicators are not obstacle-aware paths.
 
 The optional `packetevents` plugin must support waypoint packets (tested with 2.14.0). While the adapter is installed, a per-recipient allowlist suppresses all non-Market tracking waypoints, including players, even when finder guidance or its locator mode is disabled. Only the viewer's explicitly selected destination passes; removal packets always pass. Installation clears existing online-player markers. The filter is removed on plugin shutdown after owned markers are removed. Other waypoint-producing plugins are intentionally suppressed on this Market server.
 
