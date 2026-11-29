@@ -1306,3 +1306,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Review pure application helper scope and add interactive preview. Native client acceptance and deployment remain separate. No project-local EARS/state helper is available.
 
 - [x] Market code audit follow-up. Preserve unsettled emergency auctions, commit terminal stall release with auction settlements, use purchase sign floors for sized batches, and correct vertical finder targets. Add focused transaction, pricing and geometry coverage. Record build evidence in verification.
+
+## Organized stall access menu (REQ-424)
+
+- [x] Fixed layout: content rows 0-4, footer tabs and page controls on row 5; arrows only when paged.
+- [x] Grouped visitor and ally toggles with Allowed/Blocked indicators below each; coloured potion or empty bottle per effect; empty-state notes.
+- [x] Layout and label-parity tests (`StallAccessLayoutTest`).
+- [ ] Hosted checks, merge, and an in-game look on BUILD/TEST.
