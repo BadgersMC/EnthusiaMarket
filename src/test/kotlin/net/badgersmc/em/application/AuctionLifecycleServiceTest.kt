@@ -187,6 +187,40 @@ class AuctionLifecycleServiceTest {
     // ===== createAuction =====
 
     @Test
+    fun `startMassAuction uses numeric stall order and fills batch after a skipped stall`() {
+        val stall1 = sampleStall.copy(
+            id = StallId("stall1"), state = StallState.UNOWNED, owner = OwnerRef.unowned()
+        )
+        val stall2 = stall1.copy(id = StallId("stall2"))
+        val stall10 = stall1.copy(id = StallId("stall10"))
+        val svc = buildService(stall = stall1, auction = null)
+        every { svc.stallRepo.byState(StallState.UNOWNED) } returns listOf(stall10, stall2, stall1)
+        every { svc.auctionRepo.findOpenByStall(any()) } answers {
+            if (firstArg<String>() == stall1.id.value) sampleAuction else null
+        }
+        val created = mutableListOf<Auction>()
+        val auctionSlot = io.mockk.slot<Auction>()
+        every { svc.auctionRepo.create(capture(auctionSlot), any()) } answers { created += auctionSlot.captured }
+
+        val result = assertIs<MassAuctionResult.Report>(svc.service.startMassAuction(10L, null, 2))
+
+        assertEquals(2, result.created)
+        assertEquals(1, result.skipped)
+        assertEquals(0, result.remaining)
+        assertEquals(listOf(stall2.id, stall10.id), created.map { it.stallId })
+    }
+
+    @Test
+    fun `startMassAuction rejects nonpositive batch before loading candidates`() {
+        val svc = buildService(stall = sampleStall, auction = null)
+
+        val result = assertIs<MassAuctionResult.Invalid>(svc.service.startMassAuction(10L, null, 0))
+
+        assertTrue(result.reason.contains("at least 1"))
+        verify(exactly = 0) { svc.stallRepo.byState(any()) }
+    }
+
+    @Test
     fun `createAuction succeeds with default duration`() {
         val stall = sampleStall
         val svc = buildService(stall = stall, openAuctionByStall = null, auction = null)

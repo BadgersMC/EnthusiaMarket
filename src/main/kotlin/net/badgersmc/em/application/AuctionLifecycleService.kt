@@ -60,6 +60,7 @@ sealed class MassAuctionResult {
         val created: Int,
         val skipped: Int,
         val errors: Int,
+        val remaining: Int,
         val auctionIds: List<AuctionId>
     ) : MassAuctionResult()
 
@@ -159,18 +160,22 @@ class AuctionLifecycleService(
     }
 
     /**
-     * Launch a system-initiated auction for every UNOWNED stall at once (REQ-028).
+     * Launch auctions for UNOWNED stalls (REQ-028, REQ-419).
      *
      * Each created auction shares the same starting bid and end time. Stalls already
      * holding an open auction are skipped. Affected stalls transition to AUCTIONING.
      *
      * @param startingBid starting bid applied to every created auction
      * @param durationStr optional ISO-8601 duration string; null uses `auction.defaultDuration`
+     * @param batchSize optional maximum number of successful auctions to create
      * @return [MassAuctionResult.Report] with counts and the new auction ids, or
      *         [MassAuctionResult.Invalid] when inputs fail validation
      */
-    fun startMassAuction(startingBid: Long, durationStr: String?): MassAuctionResult {
+    fun startMassAuction(startingBid: Long, durationStr: String?, batchSize: Int? = null): MassAuctionResult {
         validateStartingBid(startingBid)?.let { return MassAuctionResult.Invalid(it.reason) }
+        if (batchSize != null && batchSize < 1) {
+            return MassAuctionResult.Invalid("Batch size must be at least 1")
+        }
         val duration = resolveDuration(durationStr)
             ?: return MassAuctionResult.Invalid("Invalid auction duration: '$durationStr'")
 
@@ -180,11 +185,15 @@ class AuctionLifecycleService(
         val antiSnipeExtend = config.auction.antiSnipeExtensionDuration
 
         val candidates = stallRepository.byState(StallState.UNOWNED)
+            .sortedWith(compareBy<Stall> { numericStallOrder(it.id.value) }.thenBy { it.id.value })
         val created = mutableListOf<AuctionId>()
         var skipped = 0
         var errors = 0
+        var attempted = 0
 
         for (stall in candidates) {
+            if (batchSize != null && created.size >= batchSize) break
+            attempted++
             val result = startAuctionForStall(stall, now, endAt, antiSnipe, antiSnipeExtend, startingBid)
             val id = result?.first
             when {
@@ -198,6 +207,7 @@ class AuctionLifecycleService(
             created = created.size,
             skipped = skipped,
             errors = errors,
+            remaining = candidates.size - attempted,
             auctionIds = created
         )
     }
@@ -252,6 +262,14 @@ class AuctionLifecycleService(
             return Pair(null, "error")
         }
     }
+
+    private fun numericStallOrder(stallId: String): Long =
+        Regex("^stall([0-9]+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(stallId)
+            ?.groupValues
+            ?.get(1)
+            ?.toLongOrNull()
+            ?: Long.MAX_VALUE
 
     internal fun previewImportedLots(lots: List<AuctionLot>, round: String, durationText: String): AuctionLotPlan {
         val duration = requireNotNull(resolveDuration(durationText)) {

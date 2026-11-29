@@ -102,7 +102,7 @@ object HelpTopics {
                 HelpCommandEntry("/em bid <auctionId> <amount>", "Bid on the selected auction; use its auction ID, not the stall ID.", "/em bid "),
                 HelpCommandEntry("/em auctions", "Browse all active auctions.", "/em auctions"),
                 HelpCommandEntry("/em auction start <stallId> <bid> [duration]", "Start a single-stall auction (admin).", "/em auction start "),
-                HelpCommandEntry("/em auction startall <bid> [duration]", "Mass-auction all unowned stalls (admin).", "/em auction startall "),
+                HelpCommandEntry("/em auction startall <bid> [duration] [batchSize]", "Auction unowned stalls; optionally limit each run to a batch size (admin).", "/em auction startall "),
                 HelpCommandEntry("/em auction cancel <id>", "Cancel an auction (admin).", "/em auction cancel "),
             ),
         ),

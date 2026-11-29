@@ -174,3 +174,15 @@ At the time this evidence was written, the work was on a local branch based on t
 ## Existing stall-overlap audit (REQ-416)
 
 The read-only `/em region audit` implementation and its bounded legacy-geometry behavior are recorded in [stall-region-overlap-audit-verification.md](stall-region-overlap-audit-verification.md). Local focused geometry and command-registration tests pass. It has not yet been run on the verified Build instance, so no claim is made that current live stall boundaries are overlap-free.
+
+## Complete purchase-price import (REQ-420)
+
+Source: carry the atomic importer and 50-stall size-based Raw Gold schedule forward from the authored pricing PR, renumbering the requirement from the stale branch's REQ-386 to REQ-420 because REQ-386 is already assigned on current fork main. Validate this schedule against all current BUILD stalls before applying. The importer rejects missing/extra/duplicate/nonpositive rows before write, updates bound purchase signs transactionally and refreshes only loaded signs after commit. Auction lot minimum bids remain separate.
+
+Verification of the combined fork-base build and hosted checks is pending. No BUILD data has been changed by this source merge.
+
+## Fork integration: batch auctions and 50-stall pricing (REQ-419/420)
+
+The fork integration combines optional batch sizing for `/em auction startall` with the atomic purchase-sign price importer and the 50-stall size-tier schedule. Candidates are sorted numerically by canonical stall ID, skipped/error candidates do not consume a batch slot, and a regression verifies `stall2` precedes `stall10`. Price import validates a complete exact stall set before applying and refreshes loaded purchase signs. Auction lot minimum bids remain a distinct setting; no auctions are started by this change.
+
+Verification on fork base `03deb4986c184d42d880f4636ed6cfd877b40397` plus integration commits: `clean test shadowJar` passed on Java 25 with 1,290 tests, 0 failures, 0 errors, 17 skips. The shaded review JAR was `EnthusiaMarket-1.0.71-fork-review.jar`, SHA-256 `864C8A746DCDDC77014BF530A41DED31EE5FA0A1C7B42821CF0905FAE55E2060`. The compile-time LumaGuilds API artifact was 3.0.39; BUILD remains on its existing LumaGuilds 3.0.19-test.41. `git diff --check` passed. Hosted exact-head checks and clean post-merge release build remain pending before deployment.

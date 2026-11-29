@@ -60,7 +60,7 @@ admin:
       failure: "<prefix><shadow:#000000:1><#FFD0C6>Failed to cancel auction: <reason></shadow>"
       not_found: "<prefix><shadow:#000000:1><#FFD0C6>Auction not found</shadow>"
     startall:
-      result: "<prefix><shadow:#000000:1><#B6D7A8>mass auction:</#B6D7A8> created=<#B6D7A8><created></#B6D7A8> skipped=<#FFCF1F><skipped></#FFCF1F> errors=<#FFD0C6><errors></#FFD0C6></shadow>"
+      result: "<prefix><shadow:#000000:1><#B6D7A8>mass auction:</#B6D7A8> created=<#B6D7A8><created></#B6D7A8> skipped=<#FFCF1F><skipped></#FFCF1F> errors=<#FFD0C6><errors></#FFD0C6> remaining=<#FFD479><remaining></#FFD479></shadow>"
       failure: "<prefix><shadow:#000000:1><#FFD0C6>mass auction failed: <reason></shadow>"
     cancelall:
       done: "<prefix><shadow:#000000:1><#B6D7A8><count> auction(s) cancelled.</#B6D7A8> Current high bidders refunded.</shadow>"

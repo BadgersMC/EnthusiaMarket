@@ -87,6 +87,8 @@ class AdminCommands(
         net.badgersmc.em.domain.ports.MarketMutationGate.Open,
     private val lotImport: AuctionLotImport = AuctionLotImport(),
     private val regionEditor: net.badgersmc.em.infrastructure.listeners.StallRegionEditor? = null,
+    private val purchaseSignPriceImporter: net.badgersmc.em.application.PurchaseSignPriceImporter? = null,
+    private val purchaseSignRefresh: net.badgersmc.em.infrastructure.listeners.PurchaseSignRefreshListener? = null,
 ) {
     /** Pending `/em sellback` confirmations keyed on (player, stall). */
     private val pendingSellbacks =
@@ -126,6 +128,23 @@ class AdminCommands(
                 KEY_REGION_PREFIX to config.market.regionPrefix
             )
         )
+    }
+
+    @Subcommand("sign prices import")
+    @Permission("enthusiamarket.admin.signprices")
+    fun importSignPrices(@Context sender: CommandSender, @Arg("file") fileName: String) {
+        val updated = try {
+            requireNotNull(purchaseSignPriceImporter) { "Price-sheet importer is unavailable" }.importFile(fileName)
+        } catch (failure: Exception) {
+            sender.sendMessage("Price sheet was not applied: ${failure.message ?: "invalid data"}")
+            return
+        }
+        try {
+            requireNotNull(purchaseSignRefresh) { "Purchase-sign refresh service is unavailable" }.refreshPrices(updated)
+            sender.sendMessage("Updated prices on ${updated.size} purchase signs across ${updated.map { it.stallId }.distinct().size} stalls.")
+        } catch (failure: Exception) {
+            sender.sendMessage("Prices were saved, but sign refresh failed: ${failure.message ?: "unknown error"}")
+        }
     }
 
     @Subcommand("rent resync")
@@ -428,14 +447,16 @@ class AdminCommands(
     fun auctionStartAll(
         @Context sender: CommandSender,
         @Arg("price") @Suggests("startingBids") price: Long,
-        @Arg("duration") @Suggests("auctionDurations") duration: String? = null
+        @Arg("duration") @Suggests("auctionDurations") duration: String? = null,
+        @Arg("batchSize") batchSize: Int? = null
     ) {
-        val component = when (val result = auctionService.startMassAuction(price, duration)) {
+        val component = when (val result = auctionService.startMassAuction(price, duration, batchSize)) {
             is MassAuctionResult.Report -> lang.msg(
                 "admin.auction.startall.result",
                 "created" to result.created,
                 "skipped" to result.skipped,
-                "errors" to result.errors
+                "errors" to result.errors,
+                "remaining" to result.remaining
             )
             is MassAuctionResult.Invalid -> lang.msg("admin.auction.startall.failure", "reason" to result.reason)
         }
