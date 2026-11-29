@@ -76,7 +76,7 @@ class AdminCommands(
     private val pricing: net.badgersmc.em.application.StallVolumePricingService? = null,
     private val websiteSync: WebsiteSyncService? = null,
     private val bulkRentExtension: net.badgersmc.em.application.BulkRentExtensionService? = null,
-    private val purchaseSignPrices: net.badgersmc.em.application.PurchaseSignPriceService? = null,
+    private val purchaseSignPriceImporter: net.badgersmc.em.application.PurchaseSignPriceImporter? = null,
     private val purchaseSignRefresh: net.badgersmc.em.infrastructure.listeners.PurchaseSignRefreshListener? = null,
 ) {
     /** Pending `/em sellback` confirmations keyed on (player, stall). */
@@ -122,42 +122,8 @@ class AdminCommands(
     @Subcommand("sign prices import")
     @Permission("enthusiamarket.admin.signprices")
     fun importSignPrices(@Context sender: CommandSender, @Arg("file") fileName: String) {
-        val safeName = fileName.trim()
-        if (!safeName.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.csv", RegexOption.IGNORE_CASE))) {
-            sender.sendMessage("Use a CSV file name from plugins/EnthusiaMarket/purchase-sign-prices/.")
-            return
-        }
-        val directory = plugin.dataFolder.toPath().resolve("purchase-sign-prices").normalize()
-        val file = directory.resolve(safeName).normalize()
-        if (!file.startsWith(directory)) {
-            sender.sendMessage("Invalid price sheet path.")
-            return
-        }
-        java.nio.file.Files.createDirectories(directory)
-        if (!java.nio.file.Files.isRegularFile(file)) {
-            sender.sendMessage("Price sheet not found in plugins/EnthusiaMarket/purchase-sign-prices/.")
-            return
-        }
         val updated = try {
-            require(java.nio.file.Files.size(file) <= 64 * 1024) { "CSV exceeds 64 KiB" }
-            val rows = java.nio.file.Files.readAllLines(file, Charsets.UTF_8)
-            require(rows.firstOrNull()?.trim()?.removePrefix("\uFEFF") == "stall_id,price") {
-                "First CSV row must be stall_id,price"
-            }
-            val dataRows = rows.drop(1).filter { it.isNotBlank() }
-            val priceRows = dataRows.mapIndexed { index, line ->
-                val columns = line.split(',')
-                require(columns.size == 2) { "Invalid CSV row ${index + 2}" }
-                val stallId = columns[0].trim()
-                val price = columns[1].trim().toLongOrNull()
-                require(stallId.matches(Regex("stall[1-9][0-9]*")) && price != null && price > 0) {
-                    "Invalid stall or positive whole-number price on CSV row ${index + 2}"
-                }
-                net.badgersmc.em.domain.stall.StallId(stallId) to price
-            }
-            val prices = priceRows.toMap()
-            require(prices.size == priceRows.size) { "Duplicate stall ID in price sheet" }
-            requireNotNull(purchaseSignPrices) { "Price update service is unavailable" }.apply(prices)
+            requireNotNull(purchaseSignPriceImporter) { "Price-sheet importer is unavailable" }.importFile(fileName)
         } catch (failure: Exception) {
             sender.sendMessage("Price sheet was not applied: ${failure.message ?: "invalid data"}")
             return
