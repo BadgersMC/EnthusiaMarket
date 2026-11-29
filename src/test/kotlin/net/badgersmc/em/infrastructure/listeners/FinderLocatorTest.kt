@@ -32,6 +32,18 @@ class FinderLocatorTest {
 
     @AfterTest fun cleanup() { unmockkStatic(PacketEvents::class) }
 
+    @Test fun `observed pack success overrides stale Bukkit flag and failure restores fallback`() {
+        val id = UUID.randomUUID()
+        every { player.hasResourcePack() } returns false
+        assertFalse(locator.hasLoadedResourcePack(player))
+        locator.packs.state.request(player.uniqueId, id)
+        locator.packs.state.result(player.uniqueId, id, "SUCCESSFULLY_LOADED")
+        assertTrue(locator.hasLoadedResourcePack(player))
+        locator.packs.state.result(player.uniqueId, id, "DISCARDED")
+        every { player.hasResourcePack() } returns true
+        assertFalse(locator.hasLoadedResourcePack(player))
+    }
+
     @Test fun `track is private preserves artwork color and floors negative block coordinates`() {
         assertTrue(locator.show(player, Point(-2.5, 65.5, 8.5), "enthusiamarket:stall"))
         val (recipient, packet) = packets.single()

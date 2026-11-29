@@ -54,10 +54,10 @@ class FinderNavigationHudTest {
 
     @Test fun `custom icon needs loaded pack and invalid style falls back without changing player visibility`() {
         config.finderTrail.locator.style = "enthusiamarket:stall"
-        every { player.hasResourcePack() } returns false
+        every { locator.hasLoadedResourcePack(player) } returns false
         hud.render(player, frame)
         verify { locator.show(player, target, "minecraft:default") }
-        every { player.hasResourcePack() } returns true
+        every { locator.hasLoadedResourcePack(player) } returns true
         hud.render(player, frame)
         verify { locator.show(player, target, "enthusiamarket:stall") }
         config.finderTrail.locator.style = "INVALID STYLE"

@@ -26,7 +26,11 @@ internal class PacketEventsFinderLocator(
 ) : FinderLocator {
     private data class Sent(val waypoint: TrackedWaypoint, val target: FinderTrailTracker.Point, val style: String,
                             var delivered: Boolean = false)
+    internal val packs = FinderPackListener()
     private val sent = mutableMapOf<UUID, Sent>()
+
+    override fun hasLoadedResourcePack(player: Player): Boolean =
+        packs.state.loaded(player.uniqueId) ?: player.hasResourcePack()
 
     override fun supported(player: Player): Boolean = compatible(player) && !bedrock(player)
 
@@ -71,7 +75,11 @@ internal class PacketEventsFinderLocator(
         }
     }
 
-    override fun close() { PacketEvents.getAPI().eventManager.unregisterListener(privacy) }
+    override fun close() {
+        PacketEvents.getAPI().eventManager.unregisterListener(privacy)
+        PacketEvents.getAPI().eventManager.unregisterListener(packs)
+        packs.state.clear()
+    }
 
     companion object {
         const val VANILLA_STYLE = "minecraft:default"

@@ -1292,3 +1292,9 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] **STALL-PRICE-IMPORT-420 / REQ-420** — apply a complete validated stall purchase-price sheet atomically to all bound purchase signs. Importer and complete 50-stall schedule are implemented; local build and tests pass. BUILD schedule coverage and runtime command readback pending deployment.
 
 - [x] **RENT-ACQUISITION-PRICE-421 / REQ-421** — make the original acquisition amount the daily rent, renewal charge, warning amount, and sellback proration; display the same amount on purchase signs and player/guild stall summaries. Preserve legacy rent fields for stored-data compatibility. Local clean test/shadow build and focused rent regressions pass; PR and hosted checks pending.
+
+## Locator pack status (REQ-422)
+
+- [x] Track server pack requests and client status by player and pack UUID in both protocol phases; preserve decline/failure fallback and cleanup.
+- [x] Prove packet/HUD regressions and full local suite; review packet threading, privacy and lifecycle.
+- [ ] Complete hosted checks, merge, canonical release and BUILD activation with requireResourcePack restored.

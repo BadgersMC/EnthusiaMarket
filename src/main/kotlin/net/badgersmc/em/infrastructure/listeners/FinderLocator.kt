@@ -6,6 +6,7 @@ import org.bukkit.plugin.Plugin
 
 /** Optional private HUD transport. The installed adapter suppresses non-Market tracking. */
 interface FinderLocator : AutoCloseable {
+    fun hasLoadedResourcePack(player: Player): Boolean = player.hasResourcePack()
     fun supported(player: Player): Boolean
     fun show(player: Player, target: FinderTrailTracker.Point, style: String): Boolean
     fun clear(player: Player)
@@ -24,6 +25,7 @@ internal object FinderLocators {
         return try {
             PacketEventsFinderLocator().also { adapter ->
                 com.github.retrooper.packetevents.PacketEvents.getAPI().eventManager.registerListener(adapter.privacy)
+                com.github.retrooper.packetevents.PacketEvents.getAPI().eventManager.registerListener(adapter.packs)
                 adapter.hideExistingPlayers(plugin.server.onlinePlayers.toList())
             }
         } catch (error: LinkageError) {

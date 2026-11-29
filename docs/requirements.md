@@ -900,3 +900,7 @@ WHEN an authorized operator imports a CSV purchase-price sheet THE SYSTEM SHALL 
 ## REQ-421 — Acquisition-price daily rent
 
 **Event-driven.** WHEN a stall is owned, THE SYSTEM SHALL use the exact amount paid to acquire that stall as its rent per day and per renewal period. The purchase sign, player and guild stall summaries, login warnings, rent renewal charge, rent enforcement, and sellback proration SHALL use the same amount. Stalls with no paid acquisition price SHALL remain rent-free. Existing formula and flat rent fields SHALL remain readable for stored-data compatibility but SHALL NOT change an owned stall's acquisition-price rent.
+
+## REQ-422 - Resource-pack-aware locator fallback
+
+WHEN a client reports a successfully loaded server pack, THE SYSTEM SHALL permit the configured locator artwork even when Bukkit's latest-pack flag is false. THE SYSTEM SHALL observe configuration and play packet phases without cancelling or modifying pack traffic. Pending, declined, failed, replaced and removed packs SHALL NOT grant availability; an unrelated pack result SHALL NOT erase another loaded pack. Disconnect and shutdown SHALL clear session state. Unobserved sessions SHALL retain Bukkit's existing fallback behavior. This observes client-reported load state; operators remain responsible for installing the locator artwork in their server pack.

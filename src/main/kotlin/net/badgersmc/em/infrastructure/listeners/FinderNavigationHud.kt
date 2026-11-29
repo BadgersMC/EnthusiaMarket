@@ -78,7 +78,7 @@ internal class FinderNavigationHud(
     private fun style(player: Player): String {
         val configured = config.finderTrail.locator.style
         val valid = configured.matches(Regex("[a-z0-9_.-]+:[a-z0-9/._-]+"))
-        val packAvailable = !config.finderTrail.locator.requireResourcePack || player.hasResourcePack()
+        val packAvailable = !config.finderTrail.locator.requireResourcePack || locator.hasLoadedResourcePack(player)
         return if (valid && (configured.startsWith("minecraft:") || packAvailable)) configured else VANILLA_STYLE
     }
 
