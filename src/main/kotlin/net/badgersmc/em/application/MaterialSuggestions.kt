@@ -8,7 +8,9 @@ package net.badgersmc.em.application
  */
 object MaterialSuggestions {
 
-    val searchCategories = SearchCategory.entries.map { it.key }
+    val searchCategories = SearchCategory.entries.map { category ->
+        category.key.split('_').joinToString("_") { it.replaceFirstChar(Char::titlecase) }
+    }
 
     /**
      * Candidates whose name starts with [typed] (case-insensitive), in input order.

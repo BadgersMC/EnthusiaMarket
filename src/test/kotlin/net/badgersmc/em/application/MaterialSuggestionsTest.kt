@@ -18,8 +18,8 @@ class MaterialSuggestionsTest {
 
     @Test
     fun `search categories are suggested alongside materials`() {
-        assertEquals(listOf("armor"), MaterialSuggestions.matching(sample, "arm"))
-        assertEquals(listOf("tools"), MaterialSuggestions.matching(sample, "too"))
+        assertEquals(listOf("Armor"), MaterialSuggestions.matching(sample, "arm"))
+        assertEquals(listOf("Tools"), MaterialSuggestions.matching(sample, "too"))
     }
 
     @Test

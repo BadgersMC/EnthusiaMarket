@@ -904,3 +904,7 @@ WHEN an authorized operator imports a CSV purchase-price sheet THE SYSTEM SHALL 
 ## REQ-422 - Resource-pack-aware locator fallback
 
 WHEN a client reports a successfully loaded server pack, THE SYSTEM SHALL permit the configured locator artwork even when Bukkit's latest-pack flag is false. THE SYSTEM SHALL observe configuration and play packet phases without cancelling or modifying pack traffic. Pending, declined, failed, replaced and removed packs SHALL NOT grant availability; an unrelated pack result SHALL NOT erase another loaded pack. Disconnect and shutdown SHALL clear session state. Unobserved sessions SHALL retain Bukkit's existing fallback behavior. This observes client-reported load state; operators remain responsible for installing the locator artwork in their server pack.
+
+## REQ-423 - Capitalized search category suggestions
+
+WHEN a player completes a search term in /finditem or /shop search, THE SYSTEM SHALL present each category with capitalized words (Stone, Storage, Shulker, Ore_Blocks), including explicit category selectors, while preserving case-insensitive matching and parsing, canonical category keys and material enum suggestions.

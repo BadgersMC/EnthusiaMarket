@@ -1298,3 +1298,9 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Track server pack requests and client status by player and pack UUID in both protocol phases; preserve decline/failure fallback and cleanup.
 - [x] Prove packet/HUD regressions and full local suite; review packet threading, privacy and lifecycle.
 - [ ] Complete hosted checks, merge, canonical release and BUILD activation with requireResourcePack restored.
+
+## Capitalized category suggestions (REQ-423)
+
+- [x] Format category suggestion words with initial capitals, preserving enum material names, canonical keys and case-insensitive parsing.
+- [x] Regression: three assertions failed before the implementation; completion/query and Brigadier registration checks pass after the change.
+- [x] Review pure application helper scope and add interactive preview. Native client acceptance and deployment remain separate. No project-local EARS/state helper is available.
