@@ -761,7 +761,9 @@ stall_access:
     unknown: Unknown effect
   potions:
     incoming: 'Incoming splash/lingering potions: {state}'
+    name: Incoming splash/lingering potions
   blacklist:
+    none: No blocked players
     add: Add a blocked player (click for command)
     command: Use /stallaccess blacklist {stall} <player> true to block a player.
   navigation:
@@ -771,6 +773,24 @@ stall_access:
     effects: Potion effects
     blacklist: Blocked players
     allies: Allied guilds (access off by default)
+    current: Viewing now
+    back: Back to allied guilds
+    page: Page {page} of {pages}
+  toggle:
+    click_allow: Click to allow
+    click_block: Click to block
+  guide:
+    flags:
+      name: Visitor access
+      lore: Choose what visitors may do in this stall. Owners and trusted members always have full access.
+    ally:
+      lore: Choose what members of this allied guild may do in your stall.
+    allies:
+      lore: Guilds allied with yours appear here. Their members get no extra access until you choose some.
+    blacklist:
+      lore: Blocked players cannot enter or use this stall.
+  allies:
+    none: No allied guilds yet
   error:
     setting_failed: We could not confirm this setting. Reopen the menu to check its
       current state; contact staff if this continues.
