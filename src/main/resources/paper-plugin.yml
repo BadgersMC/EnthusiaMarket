@@ -85,6 +85,7 @@ permissions:
     - enthusiamarket.admin.bypasslimit
     - enthusiamarket.admin.shop
     - enthusiamarket.admin.websync
+    - enthusiamarket.admin.signprices
   enthusiamarket.admin.bypasslimit:
     default: op
     description: Bypass all stall-ownership limits
@@ -113,6 +114,9 @@ permissions:
   enthusiamarket.admin.websync:
     default: op
     description: Manage website synchronization
+  enthusiamarket.admin.signprices:
+    default: op
+    description: Import complete stall purchase-price sheets
   enthusiamarket.auction.bid:
     default: true
     description: Bid in an auction

@@ -48,6 +48,42 @@ class PurchaseSignRepositorySql(private val ds: DataSource) : PurchaseSignReposi
         }
     }
 
+    override fun updatePrices(prices: Map<StallId, Long>): List<PurchaseSign> {
+        require(prices.isNotEmpty()) { "Price sheet must not be empty" }
+        require(prices.values.all { it > 0 }) { "All purchase-sign prices must be positive" }
+        ds.connection.use { conn ->
+            val oldAutoCommit = conn.autoCommit
+            conn.autoCommit = false
+            try {
+                val current = conn.prepareStatement("SELECT * FROM purchase_signs").use { ps ->
+                    ps.executeQuery().use { rs ->
+                        buildList { while (rs.next()) add(mapRow(rs)) }
+                    }
+                }
+                val missing = prices.keys - current.map { it.stallId }.toSet()
+                require(missing.isEmpty()) { "No purchase sign is registered for: ${missing.sortedBy { it.value }}" }
+                val changed = current.filter { it.stallId in prices }.map { it.copy(price = prices.getValue(it.stallId)) }
+                conn.prepareStatement(
+                    "UPDATE purchase_signs SET price = ? WHERE world = ? AND x = ? AND y = ? AND z = ?"
+                ).use { ps ->
+                    for (sign in changed) {
+                        ps.setLong(1, sign.price)
+                        ps.setString(2, sign.world)
+                        ps.setInt(3, sign.x); ps.setInt(4, sign.y); ps.setInt(5, sign.z)
+                        check(ps.executeUpdate() == 1) { "Purchase sign changed during price update: ${sign.locationKey}" }
+                    }
+                }
+                conn.commit()
+                return changed
+            } catch (failure: Exception) {
+                runCatching { conn.rollback() }
+                throw failure
+            } finally {
+                conn.autoCommit = oldAutoCommit
+            }
+        }
+    }
+
     // Portable UPDATE-then-INSERT on the (world,x,y,z) key (M-3): SQLite's
     // native upsert syntax breaks MariaDB, which the config also offers. If the
     // INSERT loses a first-writer race, the key throws — retry as an UPDATE.

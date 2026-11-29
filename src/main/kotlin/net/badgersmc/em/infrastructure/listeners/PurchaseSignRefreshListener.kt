@@ -78,6 +78,16 @@ open class PurchaseSignRefreshListener(
         }
     }
 
+    /** Immediately redraw updated purchase prices in loaded chunks and refresh the cache. */
+    fun refreshPrices(updated: List<PurchaseSign>) {
+        cachedSigns = signs.all()
+        for (sign in updated) {
+            val world = Bukkit.getWorld(sign.world) ?: continue
+            if (!world.isChunkLoaded(sign.x shr 4, sign.z shr 4)) continue
+            refresh(sign)
+        }
+    }
+
     private fun refresh(sign: PurchaseSign) {
         val world = Bukkit.getWorld(sign.world) ?: return
         val block = world.getBlockAt(sign.x, sign.y, sign.z)

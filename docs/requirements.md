@@ -690,3 +690,7 @@ WHEN a current guild shop manager requests a stall report THE SYSTEM SHALL verif
 ### REQ-383 — Durable ordered accounting observations
 
 WHEN a captured accounting observation is appended successfully THE SYSTEM SHALL retain it through SQL delivery failure or restart, SHALL apply its immutable recording ID once in a transaction, and SHALL preserve stock lots and receipts after failed writes. Uncertain inventory provenance SHALL replace remaining attribution with unknown stock. Corrupt earlier pending records SHALL block later delivery rather than silently reorder attribution.
+
+### REQ-386 — Atomic complete purchase-price import
+
+WHEN an authorized operator imports a CSV purchase-price sheet THE SYSTEM SHALL validate that it contains one positive whole Raw Gold price for every registered stall and no unknown or duplicate stall IDs, SHALL update every purchase sign bound to those stalls in one database transaction, SHALL reject incomplete or invalid sheets without partial changes, and SHALL redraw signs in loaded chunks after commit. This operation SHALL NOT open auctions; the imported prices SHALL remain available as the minimum starting bids supplied to later auction imports.
