@@ -45,12 +45,16 @@ internal class StallRegionWorldGuardWriter(
         )
         if (trim.blocks.isEmpty()) return "stall_region.all_overlapping"
         val boxes = StallAirVolumeGeometry.cuboids(trim.blocks)
-        if (boxes.isEmpty() || boxes.size > MAX_CUBOIDS) return "stall_region.shape_limit"
-        if (!allBoxesInsideParent(boxes, parent)) return "stall_region.outside_parent"
-        if (overlapsAnotherStall(draft, boxes, manager)) return "stall_region.overlap"
-        draft.airVolume = boxes
-        draft.overlapTrimmedBlocks = trim.removedBlocks
-        return null
+        return when {
+            boxes.isEmpty() || boxes.size > MAX_CUBOIDS -> "stall_region.shape_limit"
+            !allBoxesInsideParent(boxes, parent) -> "stall_region.outside_parent"
+            overlapsAnotherStall(draft, boxes, manager) -> "stall_region.overlap"
+            else -> {
+                draft.airVolume = boxes
+                draft.overlapTrimmedBlocks = trim.removedBlocks
+                null
+            }
+        }
     }
 
     private fun overlapsAnotherStall(draft: StallRegionDraft, boxes: List<StallRegionBox>, manager: RegionManager): Boolean {
@@ -277,15 +281,12 @@ internal object StallRegionOverlap {
             val regionMinX = maxOf(minX, region.minimumPoint.x()); val regionMaxX = minOf(maxX, region.maximumPoint.x())
             val regionMinY = maxOf(minY, region.minimumPoint.y()); val regionMaxY = minOf(maxY, region.maximumPoint.y())
             val regionMinZ = maxOf(minZ, region.minimumPoint.z()); val regionMaxZ = minOf(maxZ, region.maximumPoint.z())
-            if (regionMinX <= regionMaxX && regionMinY <= regionMaxY && regionMinZ <= regionMaxZ) {
-                for (y in regionMinY..regionMaxY) {
-                    for (x in regionMinX..regionMaxX) {
-                        blocksByYAndX[y]?.get(x).orEmpty().forEach { block ->
-                            if (block !in removed && block.z in regionMinZ..regionMaxZ &&
-                                region.contains(BlockVector3.at(block.x, block.y, block.z))) {
-                                removed += block
-                            }
-                        }
+            for (y in regionMinY..regionMaxY) {
+                val row = blocksByYAndX[y] ?: continue
+                for (x in regionMinX..regionMaxX) {
+                    row[x].orEmpty().filterTo(removed) { block ->
+                        block.z in regionMinZ..regionMaxZ && block !in removed &&
+                            region.contains(BlockVector3.at(block.x, block.y, block.z))
                     }
                 }
             }

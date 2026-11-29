@@ -18,6 +18,6 @@ The preview has no auction or stall writes. Confirmation revalidates the reviewe
 ## SPEAR evidence
 
 - REQ-402 requires staff to review exact imported stall IDs, minimum bids and opening round before committing the complete batch.
-- The existing bulk command takes one price and skips conflicts. The new workflow has its own preview and confirmation; the existing command retains its behavior.
+- For a quick batch, use /em auction startall 10 PT1H 10 (with the server bid floor as the first argument). Each of up to ten eligible stalls uses the greater of that floor and its highest registered purchase-sign price. Use CSV preview and confirmation when staff need to review exact lots before opening them.
 - The preview holds one five-minute, actor-scoped snapshot and confirmation consumes it. A guarded SQL transaction writes the lots and changes stall state together. The application publishes normal stall state change events only after commit.
 - Verification covers 50 distinct prices, malformed CSV, actor and expiry checks, and a conflict on the last lot rolling back the whole batch.

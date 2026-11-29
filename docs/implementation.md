@@ -328,3 +328,9 @@ Weekly solo award attribution reads the stall owner's current Paper name on the 
 ## Complete purchase-price import (REQ-420)
 
 `/em sign prices import <file>` accepts a UTF-8 `stall_id,price` CSV from the plugin's `purchase-sign-prices` data folder. The application validates exact equality with all registered stall IDs before persistence. The SQL repository confirms every target has a bound purchase sign and updates all matching signs in a single transaction; failed validation or SQL work rolls back. The command then redraws updated signs whose chunks are loaded and refreshes the cache for later redraws. Auction lots are unaffected. The current size-based BUILD schedule is preserved at `docs/data/build-stall-prices.csv`.
+
+## Auction recovery and batch price floors
+
+The normal auction lookup is time bounded. Emergency orphan recovery instead checks the persisted OPEN state so that an expired bid remains pending settlement. Cancellation and settlement use the auction transition transaction to save any stall release and refund obligation together. Cache invalidation, shop cleanup and region updates run after the database commit.
+
+A sized batch reads purchase sign prices once, uses the highest price per stall as a minimum, and applies any higher command floor. Each lot uses the guarded SQL listing transaction already used by the reviewed CSV flow.

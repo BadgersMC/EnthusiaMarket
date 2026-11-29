@@ -358,7 +358,7 @@ class RentCollectionServiceTest {
             stalls = listOf(orphan),
             mutationGate = MarketMutationGate.Open,
         )
-        every { unlocked.auctionRepo.findOpenByStall(orphan.id) } returns null
+        every { unlocked.auctionRepo.hasUnsettledAuction(orphan.id) } returns false
 
         unlocked.service.tick(now)
 
@@ -376,7 +376,7 @@ class RentCollectionServiceTest {
             stalls = listOf(orphan),
             mutationGate = lockedGate,
         )
-        every { locked.auctionRepo.findOpenByStall(orphan.id) } returns null
+        every { locked.auctionRepo.hasUnsettledAuction(orphan.id) } returns false
 
         locked.service.tick(now)
 
@@ -393,7 +393,7 @@ class RentCollectionServiceTest {
             stalls = listOf(orphan),
             mutationGate = MarketMutationGate.Open,
         )
-        every { raced.auctionRepo.findOpenByStall(orphan.id) } returns null
+        every { raced.auctionRepo.hasUnsettledAuction(orphan.id) } returns false
         every { raced.stallRepo.save(any()) } throws IllegalStateException("moderation fence won the race")
         every { raced.shopRepo.findByStall(orphan.id.value) } returns listOf(shop(31L, orphan.id.value))
 
@@ -421,7 +421,7 @@ class RentCollectionServiceTest {
         val normalShop = shop(21L, orphan.id.value)
         val adminShop = shop(22L, orphan.id.value, adminShop = true)
         val svc = buildService(stalls = listOf(orphan))
-        every { svc.auctionRepo.findOpenByStall(orphan.id) } returns null
+        every { svc.auctionRepo.hasUnsettledAuction(orphan.id) } returns false
         every { svc.shopRepo.findByStall(orphan.id.value) } returns listOf(normalShop, adminShop)
 
         svc.service.tick(now)

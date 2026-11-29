@@ -124,6 +124,7 @@ class AuctionLifecycleServiceTest {
         claimDecision: LimitResolutionService.ClaimDecision = LimitResolutionService.ClaimDecision.Allowed,
         overriddenConfig: EnthusiaMarketConfig? = null,
         boundShops: List<net.badgersmc.em.domain.shop.Shop> = emptyList(),
+        purchaseSigns: net.badgersmc.em.domain.sign.PurchaseSignRepository? = null,
     ): ServiceWithMocks {
         val auctionRepo = mockk<AuctionRepository>(relaxUnitFun = true)
         every { auctionRepo.findById(auctionId) } returns auction
@@ -172,6 +173,7 @@ class AuctionLifecycleServiceTest {
                 shops = shops,
                 schematics = mockk(relaxed = true),
                 lang = mockk(relaxed = true),
+                purchaseSigns = purchaseSigns,
             ),
             auctionRepo = auctionRepo,
             stallRepo = stallRepo,
@@ -193,14 +195,21 @@ class AuctionLifecycleServiceTest {
         )
         val stall2 = stall1.copy(id = StallId("stall2"))
         val stall10 = stall1.copy(id = StallId("stall10"))
-        val svc = buildService(stall = stall1, auction = null)
+        val signs = mockk<net.badgersmc.em.domain.sign.PurchaseSignRepository>()
+        every { signs.all() } returns listOf(
+            net.badgersmc.em.domain.sign.PurchaseSign(stall2.id, "world", 1, 2, 3, 30),
+            net.badgersmc.em.domain.sign.PurchaseSign(stall10.id, "world", 2, 2, 3, 70),
+        )
+        val svc = buildService(stall = stall1, auction = null, purchaseSigns = signs)
         every { svc.stallRepo.byState(StallState.UNOWNED) } returns listOf(stall10, stall2, stall1)
-        every { svc.auctionRepo.findOpenByStall(any()) } answers {
-            if (firstArg<String>() == stall1.id.value) sampleAuction else null
-        }
         val created = mutableListOf<Auction>()
-        val auctionSlot = io.mockk.slot<Auction>()
-        every { svc.auctionRepo.create(capture(auctionSlot), any()) } answers { created += auctionSlot.captured }
+        every { svc.auctionRepo.openImportedLots(any()) } answers {
+            val (stall, auction) = firstArg<List<Pair<Stall, Auction>>>().single()
+            if (stall.id == stall1.id) stall.id else {
+                created += auction
+                null
+            }
+        }
 
         val result = assertIs<MassAuctionResult.Report>(svc.service.startMassAuction(10L, null, 2))
 
@@ -208,6 +217,7 @@ class AuctionLifecycleServiceTest {
         assertEquals(1, result.skipped)
         assertEquals(0, result.remaining)
         assertEquals(listOf(stall2.id, stall10.id), created.map { it.stallId })
+        assertEquals(listOf(30L, 70L), created.map { it.startingBid })
     }
 
     @Test

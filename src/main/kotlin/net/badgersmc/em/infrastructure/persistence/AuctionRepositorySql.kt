@@ -6,6 +6,7 @@ import net.badgersmc.em.domain.auction.AuctionRepository
 import net.badgersmc.em.domain.auction.AuctionPaymentRepository
 import net.badgersmc.em.domain.auction.AuctionState
 import net.badgersmc.em.domain.auction.Bid
+import net.badgersmc.em.domain.stall.StallState
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.nexus.annotations.Repository
@@ -32,6 +33,11 @@ class AuctionRepositorySql(private val ds: DataSource) : AuctionRepository, Auct
         ds.queryOneAuction("SELECT * FROM auctions WHERE stall_id = ? AND state = 'OPEN' AND end_at > ? ORDER BY start_at DESC LIMIT 1", AuctionSqlMapper::mapRow) {
             setString(1, stallId.value)
             setLong(2, Instant.now().toEpochMilli())
+        }
+
+    override fun hasUnsettledAuction(stallId: StallId): Boolean =
+        exists("SELECT 1 FROM auctions WHERE stall_id = ? AND state = 'OPEN'") {
+            setString(1, stallId.value)
         }
 
     override fun allOpen(): List<Auction> =
@@ -179,7 +185,9 @@ class AuctionRepositorySql(private val ds: DataSource) : AuctionRepository, Auct
                     check(ps.executeUpdate() == 1) { "Auction state or high bid changed" }
                 }
                 if (award != null) {
-                    require(award.id == next.stallId && next.state == AuctionState.CLOSED)
+                    require(award.id == next.stallId)
+                    require(next.state == AuctionState.CLOSED ||
+                        (next.state == AuctionState.CANCELLED && award.state == StallState.UNOWNED))
                     val stalls = StallRepositorySql(ds)
                     if (award.owner.type == OwnerType.GUILD && next.openingRoundId != null) {
                         stalls.saveGuildAward(conn, award, next.openingRoundId)

@@ -9,7 +9,7 @@ object FinderStallTarget {
         return volumes.asSequence().filter { it.vertices.size >= 3 && it.minY < it.maxY }
             .map { volume ->
                 val targetY = y.coerceIn(volume.minY, Math.nextDown(volume.maxY))
-                val (targetX, targetZ) = if (shape.contains(x, y, z)) x to z else nearestHorizontal(volume.vertices, x, z)
+                val (targetX, targetZ) = if (volume.containsHorizontal(x, z)) x to z else nearestHorizontal(volume.vertices, x, z)
                 FinderTrailTracker.Point(targetX, targetY, targetZ)
             }
             .minByOrNull { it.distance(FinderTrailTracker.Point(x, y, z)) }

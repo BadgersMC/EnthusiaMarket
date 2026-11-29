@@ -282,7 +282,7 @@ class RentCollectionService(
 
     private fun recoverOrphanedEmergencyStall(stall: Stall): Boolean {
         return try {
-            if (auctionRepository.findOpenByStall(stall.id) != null) {
+            if (auctionRepository.hasUnsettledAuction(stall.id)) {
                 false
             } else {
                 // Persist the authoritative state first. PR #194's repository

@@ -53,8 +53,13 @@ interface RegionProvider {
     /** Region bounding box for [id] in [world], or null if not found. */
     fun bounds(world: String, id: String): RegionBounds?
 
+    /** Actual boundary vertices; Y bounds are continuous outer limits. Unsupported shapes return null. */
+    fun footprint(world: String, id: String): Footprint? = null
+
     data class Vertex(val x: Double, val z: Double)
-    data class Volume(val vertices: List<Vertex>, val minY: Double, val maxY: Double)
+    data class Volume(val vertices: List<Vertex>, val minY: Double, val maxY: Double) {
+        internal fun containsHorizontal(x: Double, z: Double): Boolean = polygonContains(vertices, x, z)
+    }
     data class Footprint(
         val vertices: List<Vertex>,
         val minY: Double,
@@ -65,29 +70,26 @@ interface RegionProvider {
         fun contains(x: Double, y: Double, z: Double): Boolean = volumes.ifEmpty {
             listOf(Volume(vertices, minY, maxY))
         }.any { volume ->
-            y >= volume.minY && y < volume.maxY && polygonContains(volume.vertices, x, z)
-        }
-
-        private fun polygonContains(points: List<Vertex>, x: Double, z: Double): Boolean {
-            if (points.size < 3) return false
-            var inside = false
-            for (i in points.indices) {
-                val a = points[i]
-                val b = points[(i + 1) % points.size]
-                val dx = b.x - a.x
-                val dz = b.z - a.z
-                val cross = (x - a.x) * dz - (z - a.z) * dx
-                if (kotlin.math.abs(cross) <= 1.0e-8 &&
-                    x >= minOf(a.x, b.x) - 1.0e-8 && x <= maxOf(a.x, b.x) + 1.0e-8 &&
-                    z >= minOf(a.z, b.z) - 1.0e-8 && z <= maxOf(a.z, b.z) + 1.0e-8) return true
-                if ((a.z > z) != (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) {
-                    inside = !inside
-                }
-            }
-            return inside
+            y >= volume.minY && y < volume.maxY && volume.containsHorizontal(x, z)
         }
     }
+}
 
-    /** Actual boundary vertices; Y bounds are continuous outer limits. Unsupported shapes return null. */
-    fun footprint(world: String, id: String): Footprint? = null
+private fun polygonContains(points: List<RegionProvider.Vertex>, x: Double, z: Double): Boolean {
+    if (points.size < 3) return false
+    var inside = false
+    for (i in points.indices) {
+        val a = points[i]
+        val b = points[(i + 1) % points.size]
+        val dx = b.x - a.x
+        val dz = b.z - a.z
+        val cross = (x - a.x) * dz - (z - a.z) * dx
+        val withinX = x in (minOf(a.x, b.x) - 1.0e-8)..(maxOf(a.x, b.x) + 1.0e-8)
+        val withinZ = z in (minOf(a.z, b.z) - 1.0e-8)..(maxOf(a.z, b.z) + 1.0e-8)
+        if (kotlin.math.abs(cross) <= 1.0e-8 && withinX && withinZ) return true
+        if ((a.z > z) != (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) {
+            inside = !inside
+        }
+    }
+    return inside
 }

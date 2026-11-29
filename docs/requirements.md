@@ -908,3 +908,9 @@ WHEN a client reports a successfully loaded server pack, THE SYSTEM SHALL permit
 ## REQ-423 - Capitalized search category suggestions
 
 WHEN a player completes a search term in /finditem or /shop search, THE SYSTEM SHALL present each category with capitalized words (Stone, Storage, Shulker, Ore_Blocks), including explicit category selectors, while preserving case-insensitive matching and parsing, canonical category keys and material enum suggestions.
+
+## Auction recovery and batch price floors
+
+WHEN rent recovery inspects an emergency stall THE SYSTEM SHALL retain it while any auction is OPEN, including an expired auction awaiting settlement. WHEN a terminal auction outcome releases a system stall THE SYSTEM SHALL commit the release, auction state, and any refund obligation in one database transaction. IF that transaction fails THE SYSTEM SHALL retain the previous state for retry.
+
+WHEN a sized batch opens an auction THE SYSTEM SHALL use the greater of the supplied minimum and the highest registered purchase-sign price for that stall. A stall without a registered sign uses the supplied minimum. The unsized command retains its uniform opening bid. Batch listing SHALL commit each stall state and auction together.

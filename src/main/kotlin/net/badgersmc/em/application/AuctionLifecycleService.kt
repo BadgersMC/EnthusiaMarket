@@ -92,6 +92,7 @@ class AuctionLifecycleService(
     private val moderationPolicy: MarketModerationPolicy = MarketModerationPolicy.AllowAll,
     private val mutationGate: MarketMutationGate = MarketMutationGate.Open,
     private val guildProvider: net.badgersmc.em.domain.ports.GuildProvider? = null,
+    private val purchaseSigns: net.badgersmc.em.domain.sign.PurchaseSignRepository? = null,
 ) {
     private val logger = Logger.getLogger(AuctionLifecycleService::class.java.name)
 
@@ -186,6 +187,7 @@ class AuctionLifecycleService(
 
         val candidates = stallRepository.byState(StallState.UNOWNED)
             .sortedWith(compareBy<Stall> { numericStallOrder(it.id.value) }.thenBy { it.id.value })
+        val prices = if (batchSize == null) emptyMap() else batchPriceFloors()
         val created = mutableListOf<AuctionId>()
         var skipped = 0
         var errors = 0
@@ -194,7 +196,8 @@ class AuctionLifecycleService(
         for (stall in candidates) {
             if (batchSize != null && created.size >= batchSize) break
             attempted++
-            val result = startAuctionForStall(stall, now, endAt, antiSnipe, antiSnipeExtend, startingBid)
+            val minimum = maxOf(startingBid, prices[stall.id] ?: 0L)
+            val result = startAuctionForStall(stall, now, endAt, antiSnipe, antiSnipeExtend, minimum)
             val id = result?.first
             when {
                 result == null -> skipped++
@@ -212,6 +215,10 @@ class AuctionLifecycleService(
         )
     }
 
+    private fun batchPriceFloors(): Map<StallId, Long> =
+        purchaseSigns?.all().orEmpty().groupingBy { it.stallId }
+            .fold(0L) { highest, sign -> maxOf(highest, sign.price) }
+
     @Suppress("TooGenericExceptionCaught")
     private fun startAuctionForStall(
         stall: Stall,
@@ -223,9 +230,6 @@ class AuctionLifecycleService(
     ): Pair<AuctionId?, String>? {
         try {
             if (mutationGate.isStallLocked(stall.id.value)) return null
-            if (auctionRepository.findOpenByStall(stall.id) != null) {
-                return null // skipped
-            }
             val auction = Auction(
                 id = AuctionId(UUID.randomUUID().toString()),
                 stallId = stall.id,
@@ -238,24 +242,9 @@ class AuctionLifecycleService(
                 antiSnipeExtension = antiSnipeExtend,
                 openingRoundId = config.auction.openingRoundId.trim().ifEmpty { null },
             )
-            // Persist auction first, then transition stall. If the stall save
-            // fails we compensate by closing the just-created auction so we
-            // never leave an OPEN auction pointing at a non-AUCTIONING stall.
-            auctionRepository.create(auction)
-            try {
-                stallRepository.save(stall.copy(state = StallState.AUCTIONING))
-                fireStateChanged(stall.id.value, stall.state, StallState.AUCTIONING)
-            } catch (stallErr: Exception) {
-                try {
-                    auctionRepository.save(auction.close())
-                } catch (compErr: Exception) {
-                    logger.warning(
-                        "startAuctionForStall: failed to compensate auction ${auction.id} " +
-                            "after stall save failed for ${stall.id}: ${compErr.message}"
-                    )
-                }
-                throw stallErr
-            }
+            if (auctionRepository.openImportedLots(listOf(stall to auction)) != null) return null
+            stallRepository.onExternalStateCommit(stall.id)
+            fireStateChanged(stall.id.value, stall.state, StallState.AUCTIONING)
             return Pair(auction.id, "created")
         } catch (e: Exception) {
             logger.warning("startAuctionForStall: stall ${stall.id} failed — ${e.message}")
@@ -564,15 +553,8 @@ class AuctionLifecycleService(
         }
 
         val closed = auction.close()
-        closeAndRefund(auction, closed)
+        closeAndRefund(auction, closed, releasable(stall))
         ipLimiter.releaseAuctionBindings(auction.id.value)
-        // Revert a system-mass-auctioned stall (AUCTIONING + no owner) back to
-        // UNOWNED so the sign becomes buyable again after cancellation.
-        if (stall.state == StallState.AUCTIONING &&
-            stall.owner.type == net.badgersmc.em.domain.stall.OwnerType.NONE
-        ) {
-            releaseAuctionedStall(stall, "cancelAuction")
-        }
         return AuctionResult.Success(closed)
     }
 
@@ -655,25 +637,19 @@ class AuctionLifecycleService(
         val open = auctionRepository.allOpen()
         var count = 0
         var errors = 0
-        val auctioningStates = setOf(
-            StallState.AUCTIONING,
-            StallState.RE_AUCTIONING,
-            StallState.EMERGENCY_AUCTIONING,
-        )
         for (auction in open) {
-            if (cancelOneAuction(auction, auctioningStates)) count++ else errors++
+            if (cancelOneAuction(auction)) count++ else errors++
         }
         if (errors > 0) logger.warning("cancelAllAuctions: $errors error(s) during batch cancel")
         return count
     }
 
-    private fun cancelOneAuction(auction: Auction, auctioningStates: Set<StallState>): Boolean {
+    private fun cancelOneAuction(auction: Auction): Boolean {
         if (mutationGate.isStallLocked(auction.stallId.value)) return false
         return try {
             val cancelled = auction.copy(state = AuctionState.CANCELLED)
-            closeAndRefund(auction, cancelled)
+            closeAndRefund(auction, cancelled, releasable(stallRepository.findById(auction.stallId)))
             ipLimiter.releaseAuctionBindings(auction.id.value)
-            revertSystemAuctionedStall(auction, auctioningStates)
             true
         } catch (e: Exception) {
             logger.warning("cancelAllAuctions: failed to cancel auction ${auction.id}: ${e.message}")
@@ -681,18 +657,13 @@ class AuctionLifecycleService(
         }
     }
 
-    /** True when a system-auctioned stall should be reverted: it's in an
-     * auctioning state AND either has no owner (mass auction) or is in
-     * emergency auction (owner lost claim when emergency was triggered). */
-    private fun canRevertStall(stall: Stall, auctioningStates: Set<StallState>): Boolean =
-        stall.state in auctioningStates &&
-            (stall.owner.type == OwnerType.NONE || stall.state == StallState.EMERGENCY_AUCTIONING)
+    private val releasableStates = setOf(
+        StallState.AUCTIONING, StallState.RE_AUCTIONING, StallState.EMERGENCY_AUCTIONING,
+    )
 
-    private fun revertSystemAuctionedStall(auction: Auction, auctioningStates: Set<StallState>) {
-        val stall = stallRepository.findById(auction.stallId)
-        if (stall != null && canRevertStall(stall, auctioningStates)) {
-            releaseAuctionedStall(stall, "cancelAllAuctions")
-        }
+    private fun releasable(stall: Stall?): Stall? = stall?.takeIf {
+        it.state in releasableStates &&
+            (it.owner.type == OwnerType.NONE || it.state == StallState.EMERGENCY_AUCTIONING)
     }
 
     /**
@@ -718,28 +689,15 @@ class AuctionLifecycleService(
                 if (auction.highBid != null) {
                     settleWithWinner(auction)
                 } else {
-                    // No bids. Revert the stall BEFORE closing the auction.
-                    val auctioningStates = setOf(StallState.AUCTIONING, StallState.RE_AUCTIONING, StallState.EMERGENCY_AUCTIONING)
-                    val stall = stallRepository.findById(auction.stallId)
-                    if (stall != null && canRevertStall(stall, auctioningStates)) {
-                        releaseAuctionedStall(stall, "settleExpired no-bid")
-                        // M3 — drop any lingering sell offer on the
-                        // now-UNOWNED stall so a follow-up click doesn't
-                        // trip the offer-mutex check (matches
-                        // StallBuyoutService cleanup pattern: best-effort,
-                        // logged, never re-thrown).
-                        if (sellOffers.findByStall(auction.stallId) != null) {
-                            try {
-                                sellOffers.delete(auction.stallId)
-                            } catch (cleanupErr: Exception) {
-                                logger.warning(
-                                    "AuctionLifecycleService: failed to cleanup lingering sell offer for " +
-                                        "${auction.stallId.value}. cause=${cleanupErr.message}"
-                                )
-                            }
+                    val released = releasable(stallRepository.findById(auction.stallId))
+                    closeAndRefund(auction, auction.close(), released)
+                    if (released != null) {
+                        runCatching {
+                            if (sellOffers.findByStall(auction.stallId) != null) sellOffers.delete(auction.stallId)
+                        }.onFailure {
+                            logger.warning("Failed to remove lingering sell offer for ${auction.stallId.value}: ${it.message}")
                         }
                     }
-                    auctionRepository.save(auction.close())
                 }
                 settled++
                 ipLimiter.releaseAuctionBindings(auction.id.value)
@@ -884,9 +842,13 @@ class AuctionLifecycleService(
     private fun refundPayment(auction: Auction, bid: Bid) = AuctionPayment(auction.id, "REFUND",
         bid.guildId?.let(OwnerRef::guild) ?: OwnerRef.solo(bid.bidder), bid.amount)
 
-    private fun closeAndRefund(auction: Auction, closed: Auction) {
+    private fun closeAndRefund(auction: Auction, closed: Auction, released: Stall?) {
         val refund = auction.highBid?.let { refundPayment(auction, it) }
-        auctionRepository.commitTransition(auction, closed, null, refund)
+        auctionRepository.commitTransition(auction, closed, released?.releaseOwnership(), refund)
+        released?.let {
+            stallRepository.onExternalStateCommit(it.id)
+            projectReleasedStall(it, "auction ${auction.id.value}")
+        }
         refund?.let(::deliverPayment)
     }
 
@@ -928,11 +890,10 @@ class AuctionLifecycleService(
         }
     }
 
-    private fun releaseAuctionedStall(stall: Stall, context: String) {
+    private fun projectReleasedStall(stall: Stall, context: String) {
         val previousOwnerId = stall.owner.id.takeIf {
             stall.owner.type != OwnerType.NONE && it.isNotBlank()
         }
-        stallRepository.save(stall.releaseOwnership())
         previousOwnerId?.let(ipLimiter::releaseStallByOwnerId)
         cleanupPreviousOwnershipShops(stall, context)
         try {
@@ -946,36 +907,8 @@ class AuctionLifecycleService(
         fireStateChanged(stall.id.value, stall.state, StallState.UNOWNED)
     }
 
-    /**
-     * Close [auction] without awarding [stall] to anyone. A stall that the
-     * system mass-auctioned (AUCTIONING + no owner) is reverted to UNOWNED so
-     * it returns to the buyable pool; an owner-created auction leaves the
-     * stall untouched.
-     *
-     * The auction is closed FIRST (matching the C3 settle ordering): if the
-     * stall revert ran first and threw, the auction would stay OPEN-and-expired
-     * and re-settle every scheduler tick — the exact wedge M-2 fixes. The
-     * revert is best-effort; a stuck-AUCTIONING stall is operator-fixable,
-     * an infinitely re-settling auction is not.
-     */
     private fun closeWithoutAward(auction: Auction, stall: Stall) {
-        closeAndRefund(auction, auction.close())
-        // Revert any system-auctioned or emergency-auctioned stall back to
-        // UNOWNED so it returns to the buyable pool. Emergency stalls also
-        // clear the former owner — they lost their claim when the emergency
-        // auction was triggered.
-        val auctioningStates = setOf(StallState.AUCTIONING, StallState.RE_AUCTIONING, StallState.EMERGENCY_AUCTIONING)
-        if (canRevertStall(stall, auctioningStates)) {
-            try {
-                releaseAuctionedStall(stall, "closeWithoutAward")
-            } catch (e: Exception) {
-                logger.severe(
-                    "closeWithoutAward: auction ${auction.id} closed but stall ${stall.id.value} " +
-                        "could not be reverted to UNOWNED — fix manually or re-run the mass auction. " +
-                        "cause=${e.message}"
-                )
-            }
-        }
+        closeAndRefund(auction, auction.close(), releasable(stall))
     }
 
     @Suppress("LongMethod")

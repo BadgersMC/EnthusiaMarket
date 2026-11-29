@@ -72,7 +72,7 @@ class StallRegionEditor(
         if (problem != null) return problem
         layer.floorY = layer.floorY ?: block.y
         layer.points += StallRegionPoint(block.x, block.z)
-        invalidate(draft)
+        draft.invalidate()
         player.sendMessage(lang.msg("stall_region.point_added", "count" to layer.points.size, "floor" to draft.layers.size, "x" to block.x, "y" to block.y, "z" to block.z))
         renderer.render(player, draft)
         return ""
@@ -84,7 +84,7 @@ class StallRegionEditor(
         if (layer.points.isEmpty()) return "stall_region.no_points"
         layer.points.removeAt(layer.points.lastIndex)
         if (layer.points.isEmpty()) layer.floorY = null
-        invalidate(draft)
+        draft.invalidate()
         renderer.render(player, draft)
         return "stall_region.point_removed"
     }
@@ -94,7 +94,7 @@ class StallRegionEditor(
         if (!StallRegionDraftValidation.validLayer(draft.layers.last())) return "stall_region.need_polygon"
         if (draft.layers.size >= MAX_LAYERS) return "stall_region.floor_limit"
         draft.layers += StallRegionLayer()
-        invalidate(draft)
+        draft.invalidate()
         return "stall_region.floor_added"
     }
 
@@ -102,7 +102,7 @@ class StallRegionEditor(
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
         if (draft.layers.size <= 1) return "stall_region.floor_required"
         draft.layers.removeAt(draft.layers.lastIndex)
-        invalidate(draft)
+        draft.invalidate()
         renderer.render(player, draft)
         return "stall_region.floor_removed"
     }
@@ -111,14 +111,14 @@ class StallRegionEditor(
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
         StallRegionDraftValidation.topError(draft, y)?.let { return it }
         draft.topY = y
-        invalidate(draft)
+        draft.invalidate()
         renderer.render(player, draft)
         return "stall_region.height_set"
     }
 
     fun preview(player: Player): String {
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
-        clearPreview(draft)
+        draft.clearPreview()
         draft.airVolume = emptyList()
         draft.overlapTrimmedBlocks = 0
         writer.validate(draft)?.let { return it }
@@ -135,7 +135,7 @@ class StallRegionEditor(
         if (!hasFreshPreview(draft)) return "stall_region.preview_required"
         writer.validate(draft)?.let { return it }
         if (draft.airVolume != draft.previewedAirVolume || draft.overlapTrimmedBlocks != draft.previewedTrimmedBlocks) {
-            clearPreview(draft)
+            draft.clearPreview()
             renderer.render(player, draft, repeated = true)
             return "stall_region.preview_changed"
         }
@@ -191,20 +191,6 @@ class StallRegionEditor(
 
     private fun cancelInEditingMode(player: Player, event: org.bukkit.event.Cancellable) {
         if (active(player) && player.hasPermission(REGION_PERMISSION)) event.isCancelled = true
-    }
-
-    private fun invalidate(draft: StallRegionDraft) {
-        draft.revision++
-        clearPreview(draft)
-        draft.airVolume = emptyList()
-        draft.overlapTrimmedBlocks = 0
-    }
-
-    private fun clearPreview(draft: StallRegionDraft) {
-        draft.previewedRevision = null
-        draft.previewedAt = null
-        draft.previewedAirVolume = null
-        draft.previewedTrimmedBlocks = null
     }
 
     fun overlapTrimmedBlocks(player: Player): Int = drafts[player.uniqueId]?.overlapTrimmedBlocks ?: 0
@@ -269,3 +255,17 @@ internal object StallRegionDraftValidation {
     fun canSelect(event: PlayerInteractEvent, isActive: (Player) -> Boolean): Boolean =
         event.hand == EquipmentSlot.HAND && isActive(event.player) && event.player.hasPermission("enthusiamarket.admin.region")
 }
+
+private fun StallRegionDraft.invalidate() {
+        revision++
+        clearPreview()
+        airVolume = emptyList()
+        overlapTrimmedBlocks = 0
+    }
+
+private fun StallRegionDraft.clearPreview() {
+        previewedRevision = null
+        previewedAt = null
+        previewedAirVolume = null
+        previewedTrimmedBlocks = null
+    }

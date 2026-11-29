@@ -26,6 +26,28 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class AuctionRepositorySqlTest {
+    @Test fun `expired auction remains unsettled until the stall release commits`() {
+        val auction = sampleAuction().copy(endAt = Instant.now().minusSeconds(60))
+        repo.create(auction)
+        val stalls = StallRepositorySql(ds)
+        val stall = Stall(auction.stallId, "region", "world", StallState.AUCTIONING, OwnerRef.unowned(),
+            null, 0, RentTerms.formula(1.0))
+        val cancelled = auction.copy(state = AuctionState.CANCELLED)
+
+        assertEquals(null, repo.findOpenByStall(auction.stallId))
+        assertTrue(repo.hasUnsettledAuction(auction.stallId))
+        assertFailsWith<MarketModerationConflictException> {
+            repo.commitTransition(auction, cancelled, stall.releaseOwnership(), null)
+        }
+        assertTrue(repo.hasUnsettledAuction(auction.stallId))
+
+        stalls.create(stall)
+        repo.commitTransition(auction, cancelled, stall.releaseOwnership(), null)
+        assertFalse(repo.hasUnsettledAuction(auction.stallId))
+        assertEquals(AuctionState.CANCELLED, repo.findById(auction.id)?.state)
+        assertEquals(StallState.UNOWNED, stalls.findById(stall.id)?.state)
+    }
+
     @Test fun `50 imported lots commit together and a late conflict rolls everything back`() {
         val stalls = StallRepositorySql(ds)
         val lots = (1..50).map { number ->

@@ -1304,3 +1304,5 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Format category suggestion words with initial capitals, preserving enum material names, canonical keys and case-insensitive parsing.
 - [x] Regression: three assertions failed before the implementation; completion/query and Brigadier registration checks pass after the change.
 - [x] Review pure application helper scope and add interactive preview. Native client acceptance and deployment remain separate. No project-local EARS/state helper is available.
+
+- [x] Market code audit follow-up. Preserve unsettled emergency auctions, commit terminal stall release with auction settlements, use purchase sign floors for sized batches, and correct vertical finder targets. Add focused transaction, pricing and geometry coverage. Record build evidence in verification.
