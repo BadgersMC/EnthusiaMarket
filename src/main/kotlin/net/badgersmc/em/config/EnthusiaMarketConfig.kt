@@ -165,16 +165,14 @@ class EnthusiaMarketConfig : MarketConfigSections() {
     }
 
     class Rent {
-        @Comment("Rent mode: formula or flat")
-        var mode: String = "formula"
+        @Comment("Legacy compatibility setting. Daily rent is now the stall's original purchase price.")
+        var mode: String = "purchase_price"
         @Comment(
-            "Percentage of winning bid per period (used when mode=formula). " +
-                "Interpreted as percent — 1.0 means 1% per period. The old default of " +
-                "0.01 produced ~0 rent on small bids (1000 * 0.01 / 100 = 0.1 → 0L) " +
-                "which let players infinite-extend rent for free."
+            "Legacy compatibility setting; retained so existing configs still load. " +
+                "Daily rent uses the original purchase price instead."
         )
         var formulaPct: Double = 1.0
-        @Comment("Flat rent amount per period (used when mode=flat)")
+        @Comment("Legacy compatibility setting; retained so existing configs still load.")
         var flatAmount: Long = 0
         @Comment("ISO-8601 duration between collection ticks")
         var collectionInterval: String = "P1D"

@@ -5,23 +5,13 @@ import net.badgersmc.em.domain.stall.RentTerms
 import net.badgersmc.nexus.annotations.Service
 
 /**
- * Live provider for the current rent terms from config (fixes #64).
+ * Provider for the acquisition-price rent policy.
  *
- * Formerly [RentTerms] was computed once at plugin startup and registered as a
- * fixed DI bean. After `/em reload` the config changed but the injected `defaultRent`
- * was stale. This provider reads [EnthusiaMarketConfig] on every call so
- * [RentTermsResyncService] and [ImportStallsService] always use the live config.
+ * Formula and flat values remain readable for existing database rows, but daily
+ * rent and renewal charges now equal each stall's persisted acquisition price.
+ * The provider returns the new policy for imports and explicit rent resyncs.
  */
 @Service
-class DefaultRentTermsProvider(
-    private val config: EnthusiaMarketConfig,
-) {
-    fun current(): RentTerms =
-        when (config.rent.mode.lowercase()) {
-            "flat" -> RentTerms.flat(config.rent.flatAmount)
-            "formula" -> RentTerms.formula(config.rent.formulaPct)
-            else -> throw IllegalStateException(
-                "Unknown rent mode '${config.rent.mode}'. Expected 'flat' or 'formula' in enthusiamarket.yaml"
-            )
-        }
+class DefaultRentTermsProvider {
+    fun current(): RentTerms = RentTerms.purchasePrice()
 }

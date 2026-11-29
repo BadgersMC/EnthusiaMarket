@@ -35,7 +35,7 @@ class GuildSellbackTest {
 
     @Test fun `guild sellback pays guild rather than acting member`() {
         val quote = assertIs<StallSellbackService.QuoteResult.Ok>(service.quote(stall.id, actor)).quote
-        assertTrue(quote.refund > 0)
+        assertEquals(200L, quote.refund)
         assertIs<StallSellbackService.ExecuteResult.Sold>(service.execute(stall.id, actor))
         verifyOrder {
             stalls.savePendingSellback(any())

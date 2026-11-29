@@ -43,7 +43,7 @@ class GuildStallQueryService(
 
     private fun view(stall: Stall, roster: Set<UUID>): GuildStallView = GuildStallView(
         stall.id.value, stall.regionId, stall.world, stall.state.name,
-        stall.rentTerms.dailyRent(stall.winningBid),
+        stall.rentPerDay,
         RentTimingPolicy.collectionInterval(config).seconds,
         RentTimingPolicy.effectiveNextRentAt(stall, config),
         RentTimingPolicy.graceEndsAt(stall, config),

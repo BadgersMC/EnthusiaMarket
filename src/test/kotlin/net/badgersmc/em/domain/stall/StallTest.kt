@@ -35,6 +35,17 @@ class StallTest {
         assertEquals(0L, baseStall.winningBid)
     }
 
+    @Test fun `daily rent uses original acquisition amount even with legacy rent terms`() {
+        val acquired = baseStall.copy(winningBid = 50L, rentTerms = RentTerms.formula(1.0))
+
+        assertEquals(50L, acquired.rentPerDay)
+    }
+
+    @Test fun `unowned and gifted stalls remain rent free`() {
+        assertEquals(0L, baseStall.rentPerDay)
+        assertEquals(0L, baseStall.copy(winningBid = -1L).rentPerDay)
+    }
+
     @Test fun `awarding a stall transitions to OWNED with bid and timestamp`() {
         val now = Instant.parse("2026-05-15T10:00:00Z")
         val owner = OwnerRef.solo(UUID.randomUUID())

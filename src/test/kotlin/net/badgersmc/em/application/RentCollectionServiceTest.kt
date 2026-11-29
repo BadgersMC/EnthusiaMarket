@@ -6,6 +6,7 @@ import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import net.badgersmc.em.config.EnthusiaMarketConfig
+import net.badgersmc.em.domain.auction.Auction
 import net.badgersmc.em.domain.auction.AuctionRepository
 import net.badgersmc.em.domain.ports.MarketMutationGate
 import net.badgersmc.em.domain.ports.RegionMemberSync
@@ -460,7 +461,9 @@ class RentCollectionServiceTest {
         assertEquals(1, report.evictions)
         verify(exactly = 1) { svc.shopRepo.delete(11L) }
         verify(exactly = 0) { svc.shopRepo.delete(12L) }
-        verify { svc.auctionRepo.create(any(), captureEmergencyListings = true) }
+        val auction = slot<Auction>()
+        verify { svc.auctionRepo.create(capture(auction), captureEmergencyListings = true) }
+        assertEquals(1000L, auction.captured.startingBid)
         verify { svc.stallRepo.save(match {
             it.state == StallState.EMERGENCY_AUCTIONING &&
                 it.owner == graceStall.owner &&

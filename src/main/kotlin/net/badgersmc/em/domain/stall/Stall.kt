@@ -59,6 +59,10 @@ data class Stall(
         require(moderationRevision >= 0L) { "moderationRevision must not be negative" }
     }
 
+    /** Daily renewal amount equals the amount paid to acquire this stall. */
+    val rentPerDay: Long
+        get() = winningBid.coerceAtLeast(0L)
+
     /**
      * Add [playerUuid] to the member roster. Idempotent — re-adding an
      * existing member is a no-op. Rejects with [IllegalStateException]

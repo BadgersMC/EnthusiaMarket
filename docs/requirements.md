@@ -896,3 +896,7 @@ WHEN a personal or guild stall tenancy ends, THE SYSTEM SHALL remove its owner-m
 ### REQ-420 — Atomic complete purchase-price import
 
 WHEN an authorized operator imports a CSV purchase-price sheet THE SYSTEM SHALL validate that it contains one positive whole Raw Gold price for every registered stall and no unknown or duplicate stall IDs, SHALL update every purchase sign bound to those stalls in one database transaction, SHALL reject incomplete or invalid sheets without partial changes, and SHALL redraw signs in loaded chunks after commit. This operation SHALL NOT open auctions; the imported prices SHALL remain available as the minimum starting bids supplied to later auction imports.
+
+## REQ-421 — Acquisition-price daily rent
+
+**Event-driven.** WHEN a stall is owned, THE SYSTEM SHALL use the exact amount paid to acquire that stall as its rent per day and per renewal period. The purchase sign, player and guild stall summaries, login warnings, rent renewal charge, rent enforcement, and sellback proration SHALL use the same amount. Stalls with no paid acquisition price SHALL remain rent-free. Existing formula and flat rent fields SHALL remain readable for stored-data compatibility but SHALL NOT change an owned stall's acquisition-price rent.

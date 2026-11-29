@@ -27,8 +27,8 @@ class StallRentExtensionServiceTest {
     private val guildId = "guild-1111"
     private val now = Instant.parse("2026-05-24T10:00:00Z")
 
-    // Flat 50-coin rent on a 1000-coin stall -> dailyRent = 50L, amount = max(50, 1) = 50L
-    private val expectedAmount = 50L
+    // Renewal now costs the original acquisition amount, regardless of legacy rent settings.
+    private val expectedAmount = 1000L
 
     private val soloStall = Stall(
         id = stallId,

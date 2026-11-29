@@ -23,7 +23,7 @@ import java.time.Instant
  * - **AUCTIONING**: current bid + "/em bid" — informational, sign
  *   click is a no-op in this state per the one-shot initial-auction
  *   design.
- * - **OWNED**: owner display name + rent + time until next rent.
+ * - **OWNED**: owner display name + acquisition-price rent per day + time until next rent.
  *   Right-click prompts a confirm + extension flow handled by
  *   [StallRentExtensionService].
  * - **GRACE**: dark-red header + "Expires in…" countdown to
@@ -120,7 +120,7 @@ class PurchaseSignRenderer(
     private fun ownedLines(@Suppress("UnusedParameter") sign: PurchaseSign, stall: Stall): List<Component> {
         val ownerName = owners.displayNameFor(stall.owner)
         val nextRent = stall.nextRentAt ?: fallbackNextRent(stall)
-        val rentAmount = stall.rentTerms.dailyRent(stall.winningBid)
+        val rentAmount = stall.rentPerDay
         return listOf(
             lang.msg("purchase_sign.owned.line1", "stall" to stall.id.value),
             lang.msg("purchase_sign.owned.line2", "owner" to ownerName),

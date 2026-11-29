@@ -204,8 +204,8 @@ class StallSellbackService(
 
     /**
      * Refund = whole periods of prepayment beyond the current one,
-     * priced at `rentTerms.dailyRent(winningBid)` (or the floor of 1
-     * applied in the rent-extension flow).
+     * priced at the stall's original acquisition amount (or the floor of
+     * 1 applied in the rent-extension flow).
      *
      * The "current" period (today) is non-refundable — owner already
      * had the use of it. A stall with `nextRentAt <= now` has no
@@ -227,7 +227,7 @@ class StallSellbackService(
         val refundable = (periodsTotal - 1).coerceAtLeast(0)
         if (refundable <= 0) return 0L to 0
 
-        val perPeriod = stall.rentTerms.dailyRent(stall.winningBid)
+        val perPeriod = stall.rentPerDay
             .let { if (stall.winningBid > 0L) maxOf(it, 1L) else it }
         return (refundable * perPeriod) to refundable
     }

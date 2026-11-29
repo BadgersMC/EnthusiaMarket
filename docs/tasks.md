@@ -1290,3 +1290,5 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] **AUCTION-BATCH-419 / REQ-419** — optional positive `batchSize` on `/em auction startall`, deterministic stall-ID ordering, fill batches despite skips/errors, and report unprocessed candidates. Implemented, numerically ordered, and verified with focused regression plus combined clean suite (1,290 tests, 0 failures/errors, 17 skips). Hosted exact-head checks pending.
 
 - [x] **STALL-PRICE-IMPORT-420 / REQ-420** — apply a complete validated stall purchase-price sheet atomically to all bound purchase signs. Importer and complete 50-stall schedule are implemented; local build and tests pass. BUILD schedule coverage and runtime command readback pending deployment.
+
+- [x] **RENT-ACQUISITION-PRICE-421 / REQ-421** — make the original acquisition amount the daily rent, renewal charge, warning amount, and sellback proration; display the same amount on purchase signs and player/guild stall summaries. Preserve legacy rent fields for stored-data compatibility. Local clean test/shadow build and focused rent regressions pass; PR and hosted checks pending.

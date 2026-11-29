@@ -33,7 +33,7 @@ class RentLoginWarningServiceTest {
         every { economy.balance(actor) } returns 99
         val notice = service.warnings(listOf(stall), actor, now).single()
         assertTrue(notice.insufficientFunds)
-        assertEquals(100, notice.amount)
+        assertEquals(1000, notice.amount)
         assertFalse(notice.grace)
         assertTrue(service.warnings(listOf(stall.copy(nextRentAt = now.plusSeconds(86401))), actor, now).isEmpty())
         verify(exactly = 0) { economy.withdraw(any(), any()) }
@@ -41,7 +41,7 @@ class RentLoginWarningServiceTest {
     }
 
     @Test fun `grace uses original due date plus configured grace`() {
-        every { economy.balance(actor) } returns 100
+        every { economy.balance(actor) } returns 1000
         val notice = service.warnings(listOf(stall.copy(state = StallState.GRACE,
             nextRentAt = now.minusSeconds(86400))), actor, now).single()
         assertTrue(notice.grace)

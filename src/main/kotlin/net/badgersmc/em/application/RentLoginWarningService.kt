@@ -48,7 +48,7 @@ class RentLoginWarningService(
     }
 
     private fun renewalAmount(stall: Stall): Long {
-        val calculated = stall.rentTerms.dailyRent(stall.winningBid)
+        val calculated = stall.rentPerDay
         return if (stall.winningBid > 0) maxOf(1, calculated) else calculated.coerceAtLeast(0)
     }
 

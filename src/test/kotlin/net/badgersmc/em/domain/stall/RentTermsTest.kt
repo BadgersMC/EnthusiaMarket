@@ -15,6 +15,12 @@ class RentTermsTest {
         assertEquals(200L, terms.dailyRent(winningBid = 99999L))
     }
 
+    @Test fun `purchase price rent uses the paid amount exactly`() {
+        assertEquals(50L, RentTerms.purchasePrice().dailyRent(winningBid = 50L))
+        assertEquals(150L, RentTerms.purchasePrice().dailyRent(winningBid = 150L))
+        assertEquals(0L, RentTerms.purchasePrice().dailyRent(winningBid = 0L))
+    }
+
     @Test fun `formula rejects negative pct`() {
         assertFailsWith<IllegalArgumentException> { RentTerms.formula(pct = -0.5) }
     }
