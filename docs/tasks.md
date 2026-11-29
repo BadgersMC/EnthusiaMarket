@@ -1168,3 +1168,9 @@ See [guild-shop-xp.md](guild-shop-xp.md) for policy, payment boundary, journal s
 
 - [x] STALL-ACCOUNTING — REQ-384, REQ-385 and REQ-383: approved FIFO attribution and read-only contributor/gross-sales reports, conservative unknown stock, durable ordered observation delivery, date windows and optional server-local CSV.
   - Tag: TDD; Evidence: docs/stall-accounting.md. Full paired clean suite: 895 tests, zero failures/errors, 12 unrelated skips; new native MariaDB accounting case executed without skips. Detekt passed on analyzer Java 22, bytecode/tests on Java 25/Paper 26.2. No local EARS/state helpers exist; manual records maintained. Exact-head hosted results, canonical dependency integration and real client acceptance remain separate. Payouts, XP and production remain unchanged.
+
+- [~] **PRICES-386** — Atomic complete purchase-price import
+  References: REQ-386, REQ-250, REQ-252
+  Tag: TDD
+  Description: Add an admin CSV command that validates a complete exact stall-ID set and positive whole-Raw-Gold values before atomically updating every bound purchase sign; refresh signs in loaded chunks after commit. Do not create auctions or alter auction lifecycle.
+  Evidence: `docs/requirements.md REQ-386; docs/implementation.md; docs/data/build-stall-prices.csv; docs/verification.md; src/main/kotlin/net/badgersmc/em/application/PurchaseSignPriceService.kt; src/main/kotlin/net/badgersmc/em/domain/sign/PurchaseSignRepository.kt; src/main/kotlin/net/badgersmc/em/infrastructure/persistence/PurchaseSignRepositorySql.kt; src/main/kotlin/net/badgersmc/em/infrastructure/commands/AdminCommands.kt; src/main/kotlin/net/badgersmc/em/infrastructure/listeners/PurchaseSignRefreshListener.kt`

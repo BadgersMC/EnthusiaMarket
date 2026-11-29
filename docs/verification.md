@@ -116,3 +116,19 @@ native MariaDB retry, unknown stock, inventory interference, access denial,
 command registration and CSV escaping are covered. Java-22 Detekt passes.
 The actual Guilds JAR was frozen during compilation/testing. Hosted CI and live
 Java/Bedrock acceptance are independent gates; no production changes occurred.
+
+## Complete purchase-price import (REQ-386)
+
+Source base: `57704f1acfaf8aacfdd65cb4ae74c0f36b55712d`. The size-based 50-stall
+purchase-price sheet is `docs/data/build-stall-prices.csv` (SHA-256
+`C136933A93AAD42E51614E234045F148BC597813380FE05E3BD415DD8D576C56`). It has 50
+unique stall IDs with whole Raw Gold values across the eight approved tiers.
+Local `shadowJar` compilation succeeded as
+`EnthusiaMarket-1.0.0-stall-pricing-review.jar` (SHA-256
+`54872DE2303D8782F1DD7CACCCF350DF9E4AE5D171395DA70D6F518C1460A259`) using the
+project-pinned Nexus 2.3.0 mirror and compile-time LumaGuilds JAR SHA-256
+`6F8751D1222773628BF1287329C29281213F116AA645157E255D6F6879CEEDD1`. No tests
+were run locally. Exact-head hosted checks, independent PR review, merged-source
+build, BUILD file upload, runtime command/readback and sign rendering remain
+pending. The five previously prepared auction-lot CSVs remain separate inputs;
+no lot was created or auction opened during this work.

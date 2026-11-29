@@ -284,3 +284,7 @@ V033 stores receipt IDs, remaining lots, stock events and sale attribution.
 Reporting adapters authorize through the existing GuildProvider and reuse date
 window values. No economic write path or XP policy is added by reporting.
 See [stall-accounting.md](stall-accounting.md) for proof and release boundaries.
+
+## Complete purchase-price import (REQ-386)
+
+`/em sign prices import <file>` accepts a UTF-8 `stall_id,price` CSV from the plugin's `purchase-sign-prices` data folder. The importer validates exact equality with all registered stall IDs before persistence. The SQL repository confirms every target has a bound purchase sign and updates all matching signs in a single transaction; failed validation or SQL work rolls back. The command then redraws updated signs whose chunks are loaded and refreshes the cache for later redraws. Auction lots are unaffected; a separate later lot import carries its own `min_bid` values and confirmation boundary. The current size-based BUILD schedule is preserved at `docs/data/build-stall-prices.csv`.

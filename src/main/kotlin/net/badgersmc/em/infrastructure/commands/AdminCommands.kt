@@ -76,6 +76,8 @@ class AdminCommands(
     private val pricing: net.badgersmc.em.application.StallVolumePricingService? = null,
     private val websiteSync: WebsiteSyncService? = null,
     private val bulkRentExtension: net.badgersmc.em.application.BulkRentExtensionService? = null,
+    private val purchaseSignPriceImporter: net.badgersmc.em.application.PurchaseSignPriceImporter? = null,
+    private val purchaseSignRefresh: net.badgersmc.em.infrastructure.listeners.PurchaseSignRefreshListener? = null,
 ) {
     /** Pending `/em sellback` confirmations keyed on (player, stall). */
     private val pendingSellbacks =
@@ -115,6 +117,23 @@ class AdminCommands(
                 KEY_REGION_PREFIX to config.market.regionPrefix
             )
         )
+    }
+
+    @Subcommand("sign prices import")
+    @Permission("enthusiamarket.admin.signprices")
+    fun importSignPrices(@Context sender: CommandSender, @Arg("file") fileName: String) {
+        val updated = try {
+            requireNotNull(purchaseSignPriceImporter) { "Price-sheet importer is unavailable" }.importFile(fileName)
+        } catch (failure: Exception) {
+            sender.sendMessage("Price sheet was not applied: ${failure.message ?: "invalid data"}")
+            return
+        }
+        try {
+            requireNotNull(purchaseSignRefresh) { "Purchase-sign refresh service is unavailable" }.refreshPrices(updated)
+            sender.sendMessage("Updated prices on ${updated.size} purchase signs across ${updated.map { it.stallId }.distinct().size} stalls.")
+        } catch (failure: Exception) {
+            sender.sendMessage("Prices were saved, but sign refresh failed: ${failure.message ?: "unknown error"}")
+        }
     }
 
     @Subcommand("rent resync")
