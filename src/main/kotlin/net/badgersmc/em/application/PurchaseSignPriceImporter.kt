@@ -25,6 +25,10 @@ class PurchaseSignPriceImporter(
         require(Files.isRegularFile(file)) { "Price sheet not found in plugins/EnthusiaMarket/purchase-sign-prices/" }
         require(Files.size(file) <= MAX_FILE_SIZE) { "CSV exceeds 64 KiB" }
         val rows = Files.readAllLines(file, StandardCharsets.UTF_8)
+        return prices.apply(parsePriceMap(rows))
+    }
+
+    private fun parsePriceMap(rows: List<String>): Map<StallId, Long> {
         require(rows.firstOrNull()?.trim()?.removePrefix("\uFEFF") == HEADER) {
             "First CSV row must be $HEADER"
         }
@@ -40,7 +44,7 @@ class PurchaseSignPriceImporter(
         }
         val priceMap = priceRows.toMap()
         require(priceMap.size == priceRows.size) { "Duplicate stall ID in price sheet" }
-        return prices.apply(priceMap)
+        return priceMap
     }
 
     private companion object {
