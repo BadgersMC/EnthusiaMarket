@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market shop signs</title>
+<style>
+  :root { color-scheme: dark; font: 1rem system-ui, sans-serif; background: #181b1b; color: #f8f0dc; }
+  main { max-width: 42rem; margin: auto; padding: clamp(1rem, 5vw, 2.5rem); }
+  h1 { margin: 0 0 1rem; font-size: clamp(1.6rem, 5vw, 2.2rem); }
+  label { display: block; margin-bottom: .45rem; }
+  select { font: inherit; width: 100%; min-height: 48px; padding: .55rem; border-radius: .4rem; }
+  section { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+  figure { margin: 1rem 0 0; }
+  figcaption { margin: .35rem 0; }
+  .sign { background: repeating-linear-gradient(0deg, #694323 0 25%, #73502c 25% 50%);
+          border: .24rem solid #48311d; border-radius: .3rem; padding: .65rem .35rem;
+          font: bold clamp(.92rem, 3.6vw, 1.2rem)/1.5 ui-monospace, monospace;
+          text-align: center; text-shadow: 1px 2px #392414; }
+  .direction { color: #ffd0ad; }
+  .price { color: #ffe26a; }
+  .bold { font-weight: 950; color: #fff2a8; }
+  small { display: block; color: #d0c7b7; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Market shop signs</h1>
+  <label for="example">Shop example</label>
+  <select id="example">
+    <option value="blank">Pale Moss Block, out of stock</option>
+    <option value="wide">Long bold custom name</option>
+    <option value="short">Diamond</option>
+  </select>
+  <section aria-label="Sign comparison" aria-live="polite">
+    <figure>
+      <figcaption>Before</figcaption>
+      <div class="sign"><div class="direction">[SELL]</div><div id="before">64x</div>
+        <div class="price">10</div><div class="stock">Stock: 0</div></div>
+    </figure>
+    <figure>
+      <figcaption>After</figcaption>
+      <div class="sign"><div class="direction">[SELL]</div><div id="after">64x pale moss b&hellip;</div>
+        <div class="price">10</div><div class="stock">Stock: 0</div></div>
+    </figure>
+  </section>
+  <small>Simulation of the sign text. Minecraft fonts and resource packs can affect the in-game appearance.</small>
+</main>
+<script>
+  const examples = {
+    blank: { before: "64x", after: "64x pale moss b…", stock: 0 },
+    wide: { before: "64x", after: "64x WWWWWWWW…", stock: 2 },
+    short: { before: "5x diamond", after: "5x diamond", stock: 8 }
+  };
+  document.querySelector("#example").addEventListener("change", ({ target }) => {
+    const example = examples[target.value];
+    document.querySelector("#before").textContent = example.before;
+    const after = document.querySelector("#after");
+    after.textContent = example.after;
+    after.classList.toggle("bold", target.value === "wide");
+    document.querySelectorAll(".stock").forEach(line => {
+      line.textContent = "Stock: " + example.stock;
+    });
+  });
+</script>
+</body>
+</html>
