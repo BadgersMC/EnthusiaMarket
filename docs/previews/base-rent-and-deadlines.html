@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market rent and deadlines</title>
+<style>
+  :root { color-scheme:dark; color:#faf1df; background:#171b20; font:1rem system-ui,sans-serif; }
+  main { max-width:42rem; margin:auto; padding:clamp(1rem,5vw,2.5rem); }
+  h1 { font-size:clamp(1.55rem,5vw,2.1rem); margin:0 0 1rem; }
+  label { display:block; margin-bottom:.4rem; }
+  select { box-sizing:border-box; font:inherit; min-height:48px; width:100%; padding:.5rem; }
+  figure { margin:1.25rem 0; }
+  figcaption { margin-bottom:.45rem; color:#ded9d0; }
+  .display { padding:.8rem; border-radius:.35rem; font:1rem/1.45 ui-monospace,monospace; }
+  .sign { text-align:center; background:#614525; color:#ffdb70; }
+  .message { background:#262e3a; color:#ffd0c6; }
+  p,small { color:#ded9d0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Market rent and deadlines</h1>
+  <label for="example">Display example</label>
+  <select id="example">
+    <option value="sign">Owned stall sign</option>
+    <option value="overdue">Overdue rent notice</option>
+    <option value="auction">Auction duration</option>
+  </select>
+  <div aria-live="polite">
+    <p id="detail">The winning bid is 45,000 Raw Gold. The stall’s base rent is 150 Raw Gold per day.</p>
+    <figure>
+      <figcaption>Before</figcaption>
+      <div id="before" class="display sign">[EM] stall1<br>Owner<br>$45000/day<br>11:22:21:28</div>
+    </figure>
+    <figure>
+      <figcaption>After</figcaption>
+      <div id="after" class="display sign">[EM] stall1<br>Owner<br>$150/day<br>11:22:21:28</div>
+    </figure>
+  </div>
+  <small>Simulation of Market’s text. In-game rendering still needs verification.</small>
+</main>
+<script>
+  const examples = {
+    sign: {
+      detail: "The winning bid is 45,000 Raw Gold. The stall’s base rent is 150 Raw Gold per day.",
+      before: ["[EM] stall1", "Owner", "$45000/day", "11:22:21:28"],
+      after: ["[EM] stall1", "Owner", "$150/day", "11:22:21:28"]
+    },
+    overdue: {
+      detail: "The deadline is shown in UTC.",
+      before: ["Stall stall13: overdue rent grace ends 2026-12-03T04:11:08.234Z."],
+      after: ["Stall stall13: overdue rent grace ends Dec 3, 2026 at 4:11 AM UTC."]
+    },
+    auction: {
+      detail: "The auction preview spells out the scheduled duration.",
+      before: ["Opening round winter • Duration PT1H"],
+      after: ["Opening round winter • Duration 1 hour"]
+    }
+  };
+  document.querySelector("#example").addEventListener("change", ({ target }) => {
+    const entry = examples[target.value];
+    document.querySelector("#detail").textContent = entry.detail;
+    for (const side of ["before", "after"]) {
+      const display = document.querySelector("#" + side);
+      display.replaceChildren();
+      entry[side].forEach((line, index) => {
+        if (index) display.append(document.createElement("br"));
+        display.append(line);
+      });
+      display.className = "display " + (target.value === "sign" ? "sign" : "message");
+    }
+  });
+</script>
+</body>
+</html>

@@ -334,3 +334,11 @@ Weekly solo award attribution reads the stall owner's current Paper name on the 
 The normal auction lookup is time bounded. Emergency orphan recovery instead checks the persisted OPEN state so that an expired bid remains pending settlement. Cancellation and settlement use the auction transition transaction to save any stall release and refund obligation together. Cache invalidation, shop cleanup and region updates run after the database commit.
 
 A sized batch reads purchase sign prices once, uses the highest price per stall as a minimum, and applies any higher command floor. Each lot uses the guarded SQL listing transaction already used by the reviewed CSV flow.
+
+## Stall base rent and readable deadlines (REQ-426, REQ-427)
+
+Auction settlement saves the amount paid and the base rent in the same transaction as ownership. The registered stall price is used when present. For a signless stall, a previously recorded base rate or that auction's opening bid supplies the rate. A direct purchase records its sign price. Private sale and ownership release preserve the stored base rate.
+
+V041 backfills the rate without rewriting winning bids, ownership, payment records or due dates. It checks registered prices first, then closed lots with a matching buyer and winning amount while excluding known refunds, then legacy flat rates. A legacy stall with insufficient evidence has no base charge. A moderation hold or restore leaves the independent base-rate column intact.
+
+The sign and renewal services read the same rate. Chat formatting is applied at the presentation boundary using explicit UTC for absolute timestamps and words for command duration confirmations.

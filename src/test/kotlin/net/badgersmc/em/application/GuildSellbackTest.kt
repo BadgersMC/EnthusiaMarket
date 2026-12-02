@@ -21,7 +21,8 @@ class GuildSellbackTest {
     private val regions = mockk<RegionMemberSync>(relaxed = true)
     private val ip = mockk<IpLimiter>(relaxed = true)
     private val stall = Stall(StallId("s1"), "s1", "world", StallState.OWNED, OwnerRef.guild(guildId),
-        Instant.now(), 100, RentTerms.formula(1.0), nextRentAt = Instant.now().plusSeconds(3 * 86400))
+        Instant.now(), 45_000, RentTerms.formula(1.0),
+        nextRentAt = Instant.now().plusSeconds(3 * 86400), baseRent = 100)
     private val service = StallSellbackService(stalls, shops, offers, economy, guilds, EnthusiaMarketConfig(), regions, ipLimiter = ip)
 
     @BeforeTest fun setup() {

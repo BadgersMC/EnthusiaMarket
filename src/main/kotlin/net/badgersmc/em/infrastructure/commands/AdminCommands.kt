@@ -42,6 +42,7 @@ import net.badgersmc.nexus.scheduler.NexusScheduler
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
 import java.time.Instant
+import net.badgersmc.em.interaction.MarketTime
 import net.badgersmc.em.websync.WebsiteSyncService
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
@@ -180,7 +181,7 @@ class AdminCommands(
         sender.sendMessage(
             lang.msg(
                 "admin.rent.extendall.result",
-                "duration" to duration,
+                "duration" to MarketTime.duration(parsed),
                 "updated" to report.updated,
                 "recovered" to report.recovered,
                 "skipped" to report.skipped,
@@ -404,7 +405,7 @@ class AdminCommands(
 
     private fun sendAuctionPreview(sender: CommandSender, plan: net.badgersmc.em.application.AuctionLotPlan, token: String) {
         sender.sendMessage(Component.text("Auction preview • ${plan.lots.size} lots", MarketText.gold))
-        sender.sendMessage(Component.text("Opening round ${plan.round} • Duration ${plan.duration}", MarketText.gold))
+        sender.sendMessage(Component.text("Opening round ${plan.round} • Duration ${MarketTime.duration(plan.duration)}", MarketText.gold))
         for ((stall, lot) in plan.lots) {
             sender.sendMessage(Component.text(
                 "${stall.id.value} (${stall.world}/${stall.regionId}) • ${lot.minimumBid} raw gold minimum",
@@ -421,7 +422,7 @@ class AdminCommands(
     fun auctionConfirm(@Context sender: CommandSender, @Arg("token") @Suggests("previewToken") token: String) = runLotCommand(sender) {
         val plan = lotImport.consume(AuctionLotImport.actor(sender), token)
         val ends = auctionService.openImportedLots(plan)
-        val receipt = "Opened ${plan.lots.size} lots in opening round ${plan.round}. Scheduled close $ends."
+        val receipt = "Opened ${plan.lots.size} lots in opening round ${plan.round}. Scheduled close ${MarketTime.dateTime(ends)}."
         plugin.logger.info("${sender.name}: $receipt")
         sender.sendMessage(Component.text(receipt, MarketText.sage))
     }
@@ -507,7 +508,7 @@ class AdminCommands(
                 "admin.auction.extend.success",
                 "id" to result.auction.id,
                 "stall" to result.auction.stallId,
-                "end_at" to result.auction.endAt.toString()
+                "end_at" to MarketTime.dateTime(result.auction.endAt)
             )
             is AuctionResult.Failure -> lang.msg("admin.auction.extend.failure", "reason" to result.reason)
             is AuctionResult.NotFound -> lang.msg("admin.auction.extend.not_found")
@@ -869,7 +870,7 @@ class AdminCommands(
         "owner" to info.ownerName,
         "members" to info.memberCount,
         "rent" to info.currentRent,
-        "next" to (info.nextRentAt?.toString() ?: "—"),
+        "next" to (info.nextRentAt?.let(MarketTime::dateTime) ?: "—"),
         "width" to info.width,
         "height" to info.height,
         "length" to info.length,

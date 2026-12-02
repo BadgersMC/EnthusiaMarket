@@ -897,9 +897,9 @@ WHEN a personal or guild stall tenancy ends, THE SYSTEM SHALL remove its owner-m
 
 WHEN an authorized operator imports a CSV purchase-price sheet THE SYSTEM SHALL validate that it contains one positive whole Raw Gold price for every registered stall and no unknown or duplicate stall IDs, SHALL update every purchase sign bound to those stalls in one database transaction, SHALL reject incomplete or invalid sheets without partial changes, and SHALL redraw signs in loaded chunks after commit. This operation SHALL NOT open auctions; the imported prices SHALL remain available as the minimum starting bids supplied to later auction imports.
 
-## REQ-421 — Acquisition-price daily rent
+## REQ-421 - Acquisition-price daily rent (superseded by REQ-426)
 
-**Event-driven.** WHEN a stall is owned, THE SYSTEM SHALL use the exact amount paid to acquire that stall as its rent per day and per renewal period. The purchase sign, player and guild stall summaries, login warnings, rent renewal charge, rent enforcement, and sellback proration SHALL use the same amount. Stalls with no paid acquisition price SHALL remain rent-free. Existing formula and flat rent fields SHALL remain readable for stored-data compatibility but SHALL NOT change an owned stall's acquisition-price rent.
+**Historical requirement.** WHEN a stall is owned, THE SYSTEM SHALL use the exact amount paid to acquire that stall as its rent per day and per renewal period. The purchase sign, player and guild stall summaries, login warnings, rent renewal charge, rent enforcement, and sellback proration SHALL use the same amount. Stalls with no paid acquisition price SHALL remain rent-free. Existing formula and flat rent fields SHALL remain readable for stored-data compatibility but SHALL NOT change an owned stall's acquisition-price rent.
 
 ## REQ-422 - Resource-pack-aware locator fallback
 
@@ -922,3 +922,13 @@ WHEN a stall manager opens the stall access menu THE SYSTEM SHALL keep the secti
 ## REQ-425 - Visible shop item names
 
 WHEN a shop sign is written or refreshed THE SYSTEM SHALL show a readable item label beside the quantity, including for out-of-stock shops. IF the custom display name has no usable text THE SYSTEM SHALL use the shop's saved item material. THE SYSTEM SHALL fit the label to the available sign line while retaining fitting custom names and the existing price and stock lines.
+
+## REQ-426 - Stall base rent
+
+WHEN a player or guild wins a stall auction THE SYSTEM SHALL charge the winning bid for the acquisition and use the stall's registered base price for recurring rent. IF there is no registered price, THE SYSTEM SHALL use the saved stall base rate or the auction's opening bid. Direct sign purchases set the rate from the sign price. Private transfers SHALL retain the existing rate. Owned signs, warnings and renewal charges SHALL use the same stored rate.
+
+WHEN upgrading existing stalls THE SYSTEM SHALL recover the rate from a registered sign price or matching closed auction, with a saved flat rate as fallback. IF a paid stall has no recoverable rate, THE SYSTEM SHALL use zero until a valid rate is established. The upgrade SHALL preserve acquisition amounts, ownership, due dates and payment history.
+
+## REQ-427 - Readable Market time messages
+
+WHEN Market displays an absolute rent, auction, maintenance or website-sync timestamp in chat THE SYSTEM SHALL display a month name, date, time and time zone. WHEN it echoes a parsed auction or bulk extension duration THE SYSTEM SHALL use named units. Command input and integration timestamps retain their existing formats.

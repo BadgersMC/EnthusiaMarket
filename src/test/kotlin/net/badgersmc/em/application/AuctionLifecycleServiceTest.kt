@@ -545,9 +545,9 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
     @Test
     fun `settleExpired awards stall to winner and pays seller`() {
         val winner = otherPlayer
-        val bidAmount = 500L
+        val bidAmount = 45_000L
         val feePct = 0.05
-        val sellerProceeds = bidAmount - (bidAmount * feePct).toLong() // 475
+        val sellerProceeds = bidAmount - (bidAmount * feePct).toLong()
         val expiredAuction = sampleAuction.copy(
             highBid = Bid(winner, bidAmount, now.plus(Duration.ofHours(23)))
         )
@@ -564,7 +564,8 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
 
         // Stall awarded to winner
         verify { svc.stallRepo.save(match { stall ->
-            stall.owner == OwnerRef.solo(winner) && stall.state == StallState.OWNED && stall.nextRentAt != null
+            stall.owner == OwnerRef.solo(winner) && stall.state == StallState.OWNED && stall.nextRentAt != null &&
+                stall.winningBid == bidAmount && stall.rentPerDay == expiredAuction.startingBid
         }) }
         // Seller paid proceeds minus fee
         verify { svc.economy.deposit(playerUuid, sellerProceeds) }
@@ -730,10 +731,15 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
     // ===== Pay-upfront bidding: settlement must not charge the winner again =====
 
     @Test
-    fun `settleExpired with held bid awards system stall without charging again`() {
+    fun `system auction settlement keeps the registered rent when the auction floor is higher`() {
         val winner = otherPlayer
+        val purchaseSigns = mockk<net.badgersmc.em.domain.sign.PurchaseSignRepository>()
+        every { purchaseSigns.findByStall(stallId) } returns listOf(
+            net.badgersmc.em.domain.sign.PurchaseSign(stallId, "world", 1, 2, 3, 150),
+        )
         val expired = sampleAuction.copy(
-            highBid = Bid(winner, 500L, now),
+            highBid = Bid(winner, 45_000L, now),
+            startingBid = 500L,
             endAt = now.minusSeconds(60),
         )
         val systemStall = sampleStall.copy(
@@ -744,16 +750,18 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
             stall = systemStall,
             expiredAuctions = listOf(expired),
             economyWithdrawOk = false, // winner can't pay
+            purchaseSigns = purchaseSigns,
         )
 
         val report = svc.service.settleExpired()
 
         assertEquals(0, report.errors)
         assertEquals(1, report.settled)
-        verify(exactly = 0) { svc.economy.withdraw(winner, 500L) }
+        verify(exactly = 0) { svc.economy.withdraw(winner, 45_000L) }
         verify {
             svc.stallRepo.save(match {
-                it.state == StallState.OWNED && it.owner == OwnerRef.solo(winner)
+                it.state == StallState.OWNED && it.owner == OwnerRef.solo(winner) &&
+                    it.winningBid == 45_000L && it.rentPerDay == 150L
             })
         }
         verify { svc.auctionRepo.save(match { it.state == AuctionState.CLOSED }) }

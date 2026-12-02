@@ -3,6 +3,7 @@ package net.badgersmc.em.infrastructure.commands
 import net.badgersmc.em.interaction.MarketText
 import net.kyori.adventure.text.Component
 import java.time.Instant
+import net.badgersmc.em.interaction.MarketTime
 import net.badgersmc.em.websync.WebsiteSyncService
 import org.bukkit.command.CommandSender
 
@@ -84,4 +85,4 @@ private fun CommandSender.marketMessage(text: String) {
 
 private fun yesNo(value: Boolean) = if (value) "yes" else "no"
 private fun age(value: Long?): String = value?.let { "${it / 1000}s" } ?: "none"
-private fun instant(value: Long?): String = value?.let { Instant.ofEpochMilli(it).toString() } ?: "never"
+private fun instant(value: Long?): String = value?.let { MarketTime.dateTime(Instant.ofEpochMilli(it)) } ?: "never"

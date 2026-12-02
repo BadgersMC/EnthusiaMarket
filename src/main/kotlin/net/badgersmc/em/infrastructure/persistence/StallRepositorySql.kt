@@ -38,8 +38,8 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
                 """INSERT INTO stalls
                    (id, region_id, world, state, owner_type, owner_id, owner_since,
                     winning_bid, rent_mode, rent_pct, rent_flat, members, max_members,
-                    next_rent_at, kind, extra_entities, extra_total, moderation_revision)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+                    next_rent_at, kind, extra_entities, extra_total, base_rent, moderation_revision)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
             ).use { ps ->
                 bind(ps, stall)
                 ps.executeUpdate()
@@ -114,6 +114,8 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
         ps.setString(offset + 14, stall.kind)
         ps.setString(offset + 15, StallSqlCodec.encodeExtraEntities(stall.extraEntities))
         ps.setInt(offset + 16, stall.extraTotal)
+        val baseRent = stall.baseRent
+        if (baseRent == null) ps.setNull(offset + 17, java.sql.Types.BIGINT) else ps.setLong(offset + 17, baseRent)
     }
 
     internal fun save(conn: Connection, stall: Stall) {
@@ -134,16 +136,16 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
                 region_id = ?, world = ?, state = ?, owner_type = ?, owner_id = ?,
                 owner_since = ?, winning_bid = ?, rent_mode = ?, rent_pct = ?, rent_flat = ?,
                 members = ?, max_members = ?, next_rent_at = ?, kind = ?,
-                extra_entities = ?, extra_total = ?
+                extra_entities = ?, extra_total = ?, base_rent = ?
                WHERE id = ? AND moderation_revision = ?
                  AND NOT EXISTS (
                      SELECT 1 FROM market_moderation_locks WHERE stall_id = ?
                  )"""
         ).use { ps ->
             bindStallFields(ps, stall, offset = 0)
-            ps.setString(17, stall.id.value)
-            ps.setLong(18, stall.moderationRevision)
-            ps.setString(19, stall.id.value)
+            ps.setString(18, stall.id.value)
+            ps.setLong(19, stall.moderationRevision)
+            ps.setString(20, stall.id.value)
             if (ps.executeUpdate() != 1) {
                 throw MarketModerationConflictException(
                     "Stall ${stall.id.value} changed or is reserved for moderation"
@@ -155,7 +157,7 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
     private fun bind(ps: PreparedStatement, stall: Stall) {
         ps.setString(1, stall.id.value)
         bindStallFields(ps, stall, offset = 1)
-        ps.setLong(18, stall.moderationRevision)
+        ps.setLong(19, stall.moderationRevision)
     }
 
     private fun queryOne(sql: String, prep: PreparedStatement.() -> Unit): Stall? {
@@ -205,6 +207,7 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
             extraEntities = StallSqlCodec.decodeExtraEntities(rs.getString("extra_entities")),
             extraTotal = rs.getInt("extra_total"),
             moderationRevision = rs.getLong("moderation_revision"),
+            baseRent = rs.getLong("base_rent").takeIf { !rs.wasNull() },
         )
     }
 }

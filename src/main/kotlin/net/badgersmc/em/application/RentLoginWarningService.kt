@@ -34,7 +34,7 @@ class RentLoginWarningService(
         if (stall.state !in ACTIVE_STATES || !canRenew(stall, actor)) return null
         val grace = stall.state == StallState.GRACE
         val deadline = deadline(stall, horizon) ?: return null
-        val amount = renewalAmount(stall)
+        val amount = stall.rentPerDay
         val guildPayer = stall.owner.type == OwnerType.GUILD
         val insufficient = insufficientFunds(stall, actor, amount, guildPayer)
         return Warning(stall.id.value, deadline, grace, amount, guildPayer, insufficient)
@@ -45,11 +45,6 @@ class RentLoginWarningService(
         val deadline = if (grace) RentTimingPolicy.graceEndsAt(stall, config)
             else RentTimingPolicy.effectiveNextRentAt(stall, config)
         return deadline?.takeIf { grace || !it.isAfter(horizon) }
-    }
-
-    private fun renewalAmount(stall: Stall): Long {
-        val calculated = stall.rentPerDay
-        return if (stall.winningBid > 0) maxOf(1, calculated) else calculated.coerceAtLeast(0)
     }
 
     private fun insufficientFunds(stall: Stall, actor: UUID, amount: Long, guild: Boolean): Boolean =
