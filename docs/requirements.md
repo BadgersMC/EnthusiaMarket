@@ -927,7 +927,7 @@ WHEN a shop sign is written or refreshed THE SYSTEM SHALL show a readable item l
 
 WHEN a player or guild wins a stall auction THE SYSTEM SHALL charge the winning bid for the acquisition and use the stall's registered base price for recurring rent. IF there is no registered price, THE SYSTEM SHALL use the saved stall base rate or the auction's opening bid. Direct sign purchases set the rate from the sign price. Private transfers SHALL retain the existing rate. Owned signs, warnings and renewal charges SHALL use the same stored rate.
 
-WHEN upgrading existing stalls THE SYSTEM SHALL recover the rate from a registered sign price or matching closed auction, with a saved flat rate as fallback. IF a paid stall has no recoverable rate, THE SYSTEM SHALL use zero until a valid rate is established. The upgrade SHALL preserve acquisition amounts, ownership, due dates and payment history.
+WHEN upgrading existing stalls THE SYSTEM SHALL recover the rate from a registered sign price or matching closed auction, with a saved flat rate as fallback. IF a paid stall has no recoverable rate, THE SYSTEM SHALL use zero until a valid rate is established. The upgrade SHALL preserve acquisition amounts, ownership, due dates and payment history. Sellback SHALL use the recorded charges for unused future periods paid during the current tenancy when coverage receipts are available.
 
 ## REQ-427 - Readable Market time messages
 

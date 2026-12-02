@@ -214,3 +214,5 @@ The reported sign showed a 45,000 Raw Gold daily rate. Source review found that 
 The migration is exercised on a populated SQLite fixture with V041 pending. Date tests cover the reported UTC instant and named duration units. All three responsive preview states were exercised with Node. Project-local EARS and state tooling was absent, so the requirement, implementation, tasks and evidence were recorded manually. Native server and client verification remain pending.
 
 Full Java 25 tests and shaded build passed (1315 tests, 16 skipped, zero failures or errors). Detekt passed on Java 21. The local unmerged review JAR SHA-256 is 9B046F37246A85CCC16C39BF2405A5A197BC5C8BA5CD56F2B36EAAE799BF39C1.
+
+Review follow-up: sellback had reconstructed every unused period at the new daily rate. It now honors recorded payments for unused future coverage from the current tenancy and applies the existing proration to periods without coverage receipts. The regressions exercise a mixed 45,000/150 Raw Gold guild refund and filter out earlier tenancies, current periods, unpaid receipts and coverage outside the tenancy deadline.

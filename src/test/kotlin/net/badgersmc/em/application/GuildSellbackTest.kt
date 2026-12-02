@@ -47,6 +47,16 @@ class GuildSellbackTest {
         verify { regions.clearOwnersAndMembers("world", "s1") }
     }
 
+    @Test fun `guild sellback values prepaid periods at their recorded payment`() {
+        every { stalls.futureRentPayments(stall, any()) } returns listOf(150L, 45_000L)
+
+        val quote = assertIs<StallSellbackService.QuoteResult.Ok>(service.quote(stall.id, actor)).quote
+        assertEquals(2, quote.refundedPeriods)
+        assertEquals(45_150L, quote.refund)
+        assertIs<StallSellbackService.ExecuteResult.Sold>(service.execute(stall.id, actor))
+        verify { guilds.bankDeposit(guildId, 45_150L) }
+    }
+
     @Test fun `failed guild refund restores ownership without clearing access`() {
         every { guilds.bankDeposit(guildId, any()) } returns false
         assertIs<StallSellbackService.ExecuteResult.Rejected>(service.execute(stall.id, actor))

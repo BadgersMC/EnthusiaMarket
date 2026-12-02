@@ -97,6 +97,27 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
         }
     }
 
+    override fun futureRentPayments(stall: Stall, now: Instant): List<Long> {
+        val since = stall.ownerSince ?: return emptyList()
+        val nextRentAt = stall.nextRentAt ?: return emptyList()
+        return ds.connection.use { conn ->
+            conn.prepareStatement(
+                """SELECT amount FROM rent_ledger
+                   WHERE stall_id = ? AND paid = 1 AND amount > 0
+                     AND charged_at >= ? AND charged_at <= ?
+                     AND covered_from > ? AND covered_until > covered_from AND covered_until <= ?
+                   ORDER BY covered_from DESC, id DESC"""
+            ).use { ps ->
+                ps.setString(1, stall.id.value)
+                ps.setLong(2, since.toEpochMilli())
+                ps.setLong(3, now.toEpochMilli())
+                ps.setLong(4, now.toEpochMilli())
+                ps.setLong(5, nextRentAt.toEpochMilli())
+                ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getLong("amount")) } }
+            }
+        }
+    }
+
     private fun bindStallFields(ps: PreparedStatement, stall: Stall, offset: Int) {
         ps.setString(offset + 1, stall.regionId)
         ps.setString(offset + 2, stall.world)

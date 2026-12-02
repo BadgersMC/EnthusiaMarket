@@ -204,7 +204,8 @@ class StallSellbackService(
 
     /**
      * Refund = whole periods of prepayment beyond the current one,
-     * priced at the stall's recorded renewal rate.
+     * valued from receipts for this tenancy. Periods without receipts use
+     * the recorded renewal rate.
      *
      * The "current" period (today) is non-refundable — owner already
      * had the use of it. A stall with `nextRentAt <= now` has no
@@ -226,7 +227,9 @@ class StallSellbackService(
         val refundable = (periodsTotal - 1).coerceAtLeast(0)
         if (refundable <= 0) return 0L to 0
 
-        return (refundable * stall.rentPerDay) to refundable
+        val payments = stalls.futureRentPayments(stall, now).take(refundable)
+        val refund = payments.sum() + (refundable - payments.size) * stall.rentPerDay
+        return refund to refundable
     }
 
     private fun collectionInterval(): Duration = try {

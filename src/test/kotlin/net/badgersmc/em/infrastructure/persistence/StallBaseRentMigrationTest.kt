@@ -32,6 +32,14 @@ class StallBaseRentMigrationTest {
                     """.trimIndent())
                     sql.executeUpdate("INSERT INTO purchase_signs VALUES ('world',1,2,3,'sign',150)")
                     sql.executeUpdate("""
+                        INSERT INTO rent_ledger (stall_id, charged_at, amount, paid, payer_type, payer_id, covered_from, covered_until)
+                        VALUES ('sign',201,45000,1,'GUILD','guild-a',260,299),
+                               ('sign',199,20000,1,'GUILD','guild-a',260,299),
+                               ('sign',201,6000,1,'GUILD','guild-a',230,260),
+                               ('sign',201,2000,0,'GUILD','guild-a',260,299),
+                               ('sign',201,3000,1,'GUILD','guild-a',299,350)
+                    """.trimIndent())
+                    sql.executeUpdate("""
                         INSERT INTO auctions (id, stall_id, state, start_at, end_at, starting_bid, high_bid_amount,
                             high_bidder, high_bid_guild_id, high_placed_at, anti_snipe_sec)
                         VALUES ('winning','auction','CLOSED',0,100,130,45000,'player','guild-a',90,0),
@@ -56,6 +64,8 @@ class StallBaseRentMigrationTest {
                 assertEquals("guild-a", stall.owner.id, id)
                 assertEquals(Instant.ofEpochMilli(300), stall.nextRentAt, id)
             }
+            val prepaid = assertNotNull(stalls.findById(StallId("sign")))
+            assertEquals(listOf(45_000L), stalls.futureRentPayments(prepaid, Instant.ofEpochMilli(250)))
             val existing = assertNotNull(stalls.findById(StallId("auction")))
             stalls.save(existing.copy(baseRent = 70))
             assertEquals(70L, stalls.findById(existing.id)?.rentPerDay)

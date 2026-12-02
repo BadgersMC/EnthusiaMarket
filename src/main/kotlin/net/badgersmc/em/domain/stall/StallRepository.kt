@@ -22,6 +22,8 @@ interface StallRepository {
     fun savePendingSellback(stall: Stall) = save(stall)
     fun finishSellbackAccess(previous: Stall) = Unit
     fun savePaidExtension(stall: Stall, payment: RentPayment)
+    /** Paid future periods for this tenancy, most recent coverage first. */
+    fun futureRentPayments(stall: Stall, now: Instant): List<Long> = emptyList()
     /** Persist the guild award and consume its opening-round win in one transaction. */
     fun saveOpeningRoundGuildAward(stall: Stall, roundId: String)
     /** Notify projections after another repository commits a stall state change. */
