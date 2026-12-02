@@ -31,14 +31,7 @@ class StallBaseRentMigrationTest {
                                ('missing','missing','world','OWNED','GUILD','guild-a',200,45000,'PURCHASE_PRICE',0,300)
                     """.trimIndent())
                     sql.executeUpdate("INSERT INTO purchase_signs VALUES ('world',1,2,3,'sign',150)")
-                    sql.executeUpdate("""
-                        INSERT INTO rent_ledger (stall_id, charged_at, amount, paid, payer_type, payer_id, covered_from, covered_until)
-                        VALUES ('sign',201,45000,1,'GUILD','guild-a',260,299),
-                               ('sign',199,20000,1,'GUILD','guild-a',260,299),
-                               ('sign',201,6000,1,'GUILD','guild-a',230,260),
-                               ('sign',201,2000,0,'GUILD','guild-a',260,299),
-                               ('sign',201,3000,1,'GUILD','guild-a',299,350)
-                    """.trimIndent())
+                    seedRentReceipts(sql)
                     sql.executeUpdate("""
                         INSERT INTO auctions (id, stall_id, state, start_at, end_at, starting_bid, high_bid_amount,
                             high_bidder, high_bid_guild_id, high_placed_at, anti_snipe_sec)
@@ -73,5 +66,16 @@ class StallBaseRentMigrationTest {
             (source as? AutoCloseable)?.close()
             file.delete()
         }
+    }
+
+    private fun seedRentReceipts(sql: java.sql.Statement) {
+        sql.executeUpdate("""
+            INSERT INTO rent_ledger (stall_id, charged_at, amount, paid, payer_type, payer_id, covered_from, covered_until)
+            VALUES ('sign',201,45000,1,'GUILD','guild-a',260,299),
+                   ('sign',199,20000,1,'GUILD','guild-a',260,299),
+                   ('sign',201,6000,1,'GUILD','guild-a',230,260),
+                   ('sign',201,2000,0,'GUILD','guild-a',260,299),
+                   ('sign',201,3000,1,'GUILD','guild-a',299,350)
+        """.trimIndent())
     }
 }
