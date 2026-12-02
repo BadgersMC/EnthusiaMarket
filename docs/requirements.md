@@ -918,3 +918,7 @@ WHEN a sized batch opens an auction THE SYSTEM SHALL use the greater of the supp
 ## REQ-424 - Organized stall access menu
 
 WHEN a stall manager opens the stall access menu THE SYSTEM SHALL keep the section's content in the top five rows and a fixed footer in the bottom row: section tabs for Visitor access, Potion effects, Blocked players and Allied guilds (the open one highlighted), a page number and previous/next arrows only when the section has more than one page, and a Back to allied guilds button on a single guild's page. On the Visitor access and allied-guild pages each setting SHALL sit in a fixed group (getting in and trading; doors, buttons and levers; workstations; potions or stock and prices) with its Allowed/Blocked state shown directly below it, and clicking either SHALL flip it. Allowed potion effects SHALL show as a potion in the effect's colour and blocked ones as an empty bottle. Empty Blocked players and Allied guilds pages SHALL say so. Every click keeps the existing ownership, rank and revision checks.
+
+## REQ-425 - Visible shop item names
+
+WHEN a shop sign is written or refreshed THE SYSTEM SHALL show a readable item label beside the quantity, including for out-of-stock shops. IF the custom display name has no usable text THE SYSTEM SHALL use the shop's saved item material. THE SYSTEM SHALL fit the label to the available sign line while retaining fitting custom names and the existing price and stock lines.

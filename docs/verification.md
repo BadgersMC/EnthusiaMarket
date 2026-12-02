@@ -196,3 +196,13 @@ Prove: the reported sign showed `$0/day` for a stall bought for 50 Raw Gold beca
 Engine/architecture: `Stall.rentPerDay` derives the amount from persisted `winningBid`, keeping existing database rows immediately consistent without a data migration. All live rent consumers use this property. The compatibility provider returns `PURCHASE_PRICE`; the legacy config fields and stored enum modes remain loadable.
 
 Refine: focused rent tests passed (65 tests, zero failures/errors). A clean Java 25 `clean test shadowJar` passed on fork main `3bde27953d4d57ada9991b3e6b2aa13d6434c497` with 1,293 tests, zero failures/errors, and 17 skips. The final shaded artifact is `EnthusiaMarket-1.0.72-rent-acquisition-price-UNMERGED-TEST.jar`, SHA-256 `2C5EA2132B3ABBA85E8E3EF24B8F4E2230F8BDE4F1EE0EFF334DF4CB01ED2D5E`; compile-time LumaGuilds API was 3.0.39 artifact SHA-256 `2a9f73b976fabb516071a38a852531b0a9d361fa513280952434fa8988470e1b`. `git diff --check` passed. Detekt on JDK 22 reports four issues in untouched region-overlap files (`RegionProvider.kt`, `StallRegionEditor.kt`, `StallRegionWorldGuardWriter.kt`); it reports no findings in changed files. Detekt on JDK 25 cannot start because the installed Detekt runtime does not recognize Java 25. Hosted exact-head checks remain pending. The local shaded JAR is an unmerged review artifact; no deployment, restart, or in-game acceptance is claimed.
+
+## Visible shop item names (REQ-425)
+
+The shared renderer previously accepted empty display components and capped item names by character count before adding the quantity. Source inspection showed both paths could leave the client with a quantity-only line. The screenshot identifies the saved item through the trade prompt, but does not establish which path produced the blank sign.
+
+The renderer now budgets the quantity and item together, uses spaces in material labels, and falls back to the stored item material for names without usable text. All entry points retain the existing renderer contract, including stock refresh for already registered shops. No data migration is needed. Regression tests cover empty display components across directions, similar materials, and long bold display names.
+
+Detekt passed on Java 21. All three interactive preview states were checked with Node. The preview simulates the sign text. Verify an existing empty-stock sign and a new custom-named shop in a Minecraft client after activation. Project-local EARS and state helpers were absent, so the requirement, tasks and evidence were recorded here.
+
+The full Java 25 test suite and shaded build passed (1312 tests, 16 skipped, zero failures or errors). The local unmerged review JAR SHA-256 is B348FF3202E0AA07F3BA29EDD8E19B4281A0F2EB9C3B14C3698DF800FC807929.

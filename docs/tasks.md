@@ -1313,3 +1313,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Grouped visitor and ally toggles with Allowed/Blocked indicators below each; coloured potion or empty bottle per effect; empty-state notes.
 - [x] Layout and label-parity tests (`StallAccessLayoutTest`).
 - [ ] Hosted checks, merge, and an in-game look on BUILD/TEST.
+
+## Visible shop item names (REQ-425)
+
+- [x] Trace renderer use in sign placement, shop creation, admin repair, and stock refresh.
+- [x] Fit a one-line item label alongside the quantity and fall back to the saved material for empty display names.
+- [x] Add regression coverage and an interactive sign comparison.
+- [ ] Verify the updated sign in a Minecraft client after activation.
