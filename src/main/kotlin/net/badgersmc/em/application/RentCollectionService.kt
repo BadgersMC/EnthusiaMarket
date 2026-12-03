@@ -111,14 +111,10 @@ class RentCollectionService(
         // Unowned/NONE stalls have nothing to charge.
         if (stall.owner.type == OwnerType.NONE) return ProcessResult.Skipped
 
-        // M4: floor to >= 1 for stalls with a real buy price; admin-gifted (winningBid <= 0) stay free.
-        val computed = stall.rentPerDay
-        val rentDue = if (stall.winningBid > 0L) maxOf(computed, 1L) else computed
-
         // Rent is never auto-charged. Players pay rent by right-clicking the
         // purchase sign (StallRentExtensionService.extend). The scheduler only
         // enforces the grace/eviction timeline for overdue stalls.
-        return handleFailure(stall, now, rentDue)
+        return handleFailure(stall, now, stall.rentPerDay)
     }
 
     /** OWNED with nextRentAt past grace goes straight to emergency auction

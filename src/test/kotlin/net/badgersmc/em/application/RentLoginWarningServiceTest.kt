@@ -33,7 +33,7 @@ class RentLoginWarningServiceTest {
         every { economy.balance(actor) } returns 99
         val notice = service.warnings(listOf(stall), actor, now).single()
         assertTrue(notice.insufficientFunds)
-        assertEquals(1000, notice.amount)
+        assertEquals(100, notice.amount)
         assertFalse(notice.grace)
         assertTrue(service.warnings(listOf(stall.copy(nextRentAt = now.plusSeconds(86401))), actor, now).isEmpty())
         verify(exactly = 0) { economy.withdraw(any(), any()) }

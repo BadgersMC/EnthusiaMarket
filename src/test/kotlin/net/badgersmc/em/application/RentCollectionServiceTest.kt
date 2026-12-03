@@ -463,7 +463,7 @@ class RentCollectionServiceTest {
         verify(exactly = 0) { svc.shopRepo.delete(12L) }
         val auction = slot<Auction>()
         verify { svc.auctionRepo.create(capture(auction), captureEmergencyListings = true) }
-        assertEquals(1000L, auction.captured.startingBid)
+        assertEquals(50L, auction.captured.startingBid)
         verify { svc.stallRepo.save(match {
             it.state == StallState.EMERGENCY_AUCTIONING &&
                 it.owner == graceStall.owner &&

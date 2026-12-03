@@ -25,6 +25,18 @@ internal val legacyMarketTables = listOf(
          )
     """.trimIndent(),
     """
+        CREATE TABLE purchase_signs (
+            world VARCHAR(128) NOT NULL,
+            x INTEGER NOT NULL,
+            y INTEGER NOT NULL,
+            z INTEGER NOT NULL,
+            stall_id VARCHAR(128) NOT NULL,
+            price BIGINT NOT NULL CHECK (price > 0),
+            PRIMARY KEY (world, x, y, z),
+            FOREIGN KEY (stall_id) REFERENCES stalls(id) ON DELETE CASCADE
+        )
+    """.trimIndent(),
+    """
         CREATE TABLE shop_items (
             id BIGINT PRIMARY KEY AUTO_INCREMENT,
             stall_id VARCHAR(128) NOT NULL,

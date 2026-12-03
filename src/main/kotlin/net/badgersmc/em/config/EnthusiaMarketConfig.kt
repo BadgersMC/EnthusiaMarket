@@ -165,11 +165,11 @@ class EnthusiaMarketConfig : MarketConfigSections() {
     }
 
     class Rent {
-        @Comment("Legacy compatibility setting. Daily rent is now the stall's original purchase price.")
+        @Comment("Legacy compatibility setting. Daily rent uses the stall's recorded base rate.")
         var mode: String = "purchase_price"
         @Comment(
             "Legacy compatibility setting; retained so existing configs still load. " +
-                "Daily rent uses the original purchase price instead."
+                "Daily rent uses the stall's recorded base rate."
         )
         var formulaPct: Double = 1.0
         @Comment("Legacy compatibility setting; retained so existing configs still load.")

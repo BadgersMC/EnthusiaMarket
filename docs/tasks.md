@@ -1320,3 +1320,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Fit a one-line item label alongside the quantity and fall back to the saved material for empty display names.
 - [x] Add regression coverage and an interactive sign comparison.
 - [ ] Verify the updated sign in a Minecraft client after activation.
+
+## Stall base rent and readable deadlines (REQ-426, REQ-427)
+
+- [x] Separate the auction acquisition amount and the stall rate used by signs, warnings, and renewals.
+- [x] Backfill existing rates from durable sign and auction records, preserve acquisition and rent history, and add a migration regression.
+- [x] Format dates and elapsed durations at the chat presentation boundary and document them with an interactive preview.
+- [ ] Verify the stall sign, renewal debit and notices in a Minecraft client after activation.

@@ -380,12 +380,12 @@ class AdminCommandsTest {
         val lang = mockk<net.badgersmc.nexus.i18n.LangService>()
         every { freeze.begin(any()) } returns
             net.badgersmc.em.application.MaintenanceFreezeResult.AlreadyActive(freezeSince)
-        every { lang.msg("admin.maintenance.freeze.already_active", "since" to freezeSince.toString()) } returns
+        every { lang.msg("admin.maintenance.freeze.already_active", "since" to "Jun 1, 2026 at 10:00 AM UTC") } returns
             net.kyori.adventure.text.Component.text("already")
 
         freezeCommands(lang, freeze).maintenanceFreeze(sender)
 
-        verify { lang.msg("admin.maintenance.freeze.already_active", "since" to freezeSince.toString()) }
+        verify { lang.msg("admin.maintenance.freeze.already_active", "since" to "Jun 1, 2026 at 10:00 AM UTC") }
         verify { sender.sendMessage(any<Component>()) }
     }
 
@@ -395,13 +395,12 @@ class AdminCommandsTest {
         every { freeze.end(any()) } returns net.badgersmc.em.application.MaintenanceFreezeResult.Lifted(
             stalls = 3, auctions = 2, elapsed = java.time.Duration.ofHours(26)
         )
-        // formatFreezeDuration(26h) -> "1d 2h 0m"
-        every { lang.msg("admin.maintenance.unfreeze.done", "stalls" to 3, "auctions" to 2, "duration" to "1d 2h 0m") } returns
+        every { lang.msg("admin.maintenance.unfreeze.done", "stalls" to 3, "auctions" to 2, "duration" to "1 day, 2 hours") } returns
             net.kyori.adventure.text.Component.text("lifted")
 
         freezeCommands(lang, freeze).maintenanceUnfreeze(sender)
 
-        verify { lang.msg("admin.maintenance.unfreeze.done", "stalls" to 3, "auctions" to 2, "duration" to "1d 2h 0m") }
+        verify { lang.msg("admin.maintenance.unfreeze.done", "stalls" to 3, "auctions" to 2, "duration" to "1 day, 2 hours") }
         verify { sender.sendMessage(any<Component>()) }
     }
 
@@ -427,7 +426,7 @@ class AdminCommandsTest {
         every {
             lang.msg(
                 "admin.maintenance.status.active",
-                "since" to freezeSince.toString(),
+                "since" to "Jun 1, 2026 at 10:00 AM UTC",
                 match<Pair<String, Any?>> { it.first == "duration" && it.second is String }
             )
         } returns net.kyori.adventure.text.Component.text("active")
@@ -437,7 +436,7 @@ class AdminCommandsTest {
         verify {
             lang.msg(
                 "admin.maintenance.status.active",
-                "since" to freezeSince.toString(),
+                "since" to "Jun 1, 2026 at 10:00 AM UTC",
                 match<Pair<String, Any?>> { it.first == "duration" && it.second is String }
             )
         }

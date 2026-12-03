@@ -52,7 +52,7 @@ class JdbcMarketModerationMariaDbTest {
         })
         createV27UpgradeBaseline()
         val applied = MigrationRunner(dataSource, "migrations", javaClass.classLoader).runAll()
-        assertEquals((28..40).toList(), applied.map { it.version })
+        assertEquals((28..41).toList(), applied.map { it.version })
         createStallAndShop()
     }
 
@@ -95,10 +95,13 @@ class JdbcMarketModerationMariaDbTest {
         auctions.finishPayment(payment.id, true, 0)
         assertTrue(auctions.pendingPayments(now.toEpochMilli()).isEmpty())
         val stalls = StallRepositorySql(dataSource)
+        val migrated = assertNotNull(stalls.findById(StallId("stall-legacy-rent")))
+        assertEquals(45_000L, migrated.winningBid)
+        assertEquals(150L, migrated.rentPerDay)
         val stall = assertNotNull(stalls.findById(StallId("stall-maria")))
         val start = stall.nextRentAt!!
         stalls.savePaidExtension(stall.copy(nextRentAt = start.plusSeconds(DAY_SECONDS)), RentPayment(stall.owner, 75, now, start))
-        assertEquals(75, scalarInt("SELECT amount FROM rent_ledger WHERE covered_from=${start.toEpochMilli()}"))
+        assertEquals(listOf(75L), stalls.futureRentPayments(assertNotNull(stalls.findById(stall.id)), now))
     }
 
     @Test
@@ -320,7 +323,7 @@ class JdbcMarketModerationMariaDbTest {
     private fun createV27UpgradeBaseline() {
         dataSource.connection.use { connection ->
             listOf(
-                "emergency_listings", "rent_ledger", "auction_payments",
+                "emergency_listings", "rent_ledger", "auction_payments", "purchase_signs",
                 "market_moderation_locks",
                 "market_moderation_operations",
                 "market_stall_blacklists",
@@ -335,6 +338,7 @@ class JdbcMarketModerationMariaDbTest {
             ).forEach { table -> connection.prepareStatement("DROP TABLE IF EXISTS $table").use { it.executeUpdate() } }
             createLegacyTables(connection)
             seedLegacyAuction(connection)
+            seedLegacyRent(connection)
             connection.createStatement().use(::createLedgerBaseline)
             createMigrationBaseline(connection)
         }
@@ -365,6 +369,26 @@ class JdbcMarketModerationMariaDbTest {
             statement.setString(3, ownerId.toString())
             statement.setLong(4, now.toEpochMilli())
             assertEquals(1, statement.executeUpdate())
+        }
+    }
+
+    private fun seedLegacyRent(connection: java.sql.Connection) {
+        connection.prepareStatement(
+            """INSERT INTO stalls
+               (id, region_id, world, state, owner_type, owner_id, owner_since, winning_bid,
+                rent_mode, members, extra_entities)
+               VALUES ('stall-legacy-rent', 'market-stall-legacy-rent', 'market',
+                       'OWNED', 'SOLO', ?, ?, 45000, 'PURCHASE_PRICE', '', '')""",
+        ).use { statement ->
+            statement.setString(1, ownerId.toString())
+            statement.setLong(2, now.minusSeconds(DAY_SECONDS).toEpochMilli())
+            statement.executeUpdate()
+        }
+        connection.createStatement().use { statement ->
+            statement.executeUpdate(
+                """INSERT INTO purchase_signs (world, x, y, z, stall_id, price)
+                   VALUES ('market', 2, 65, 2, 'stall-legacy-rent', 150)""",
+            )
         }
     }
 

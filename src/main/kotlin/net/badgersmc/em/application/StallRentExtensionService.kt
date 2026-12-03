@@ -56,12 +56,10 @@ class StallRentExtensionService(
 
         prepaidCapRejection(stall)?.let { return it }
 
-        // Each renewal period costs the original acquisition amount.
-        // Stalls with no paid acquisition price remain rent-free.
-        val computed = stall.rentPerDay
-        val amount = if (stall.winningBid > 0L) maxOf(computed, 1L) else computed
+        // Every renewal period uses the recorded stall base rate.
+        val amount = stall.rentPerDay
         if (amount <= 0) {
-            // Truly rent-free (winningBid <= 0). Bump the timer for
+            // Rent-free. Bump the timer for
             // sign-display purposes; no economy involvement.
             val pushed = pushTimer(stall.nextRentAt)
             val updated = stall.copy(nextRentAt = pushed, state = StallState.OWNED)

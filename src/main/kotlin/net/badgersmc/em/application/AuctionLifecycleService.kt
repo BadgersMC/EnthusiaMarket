@@ -796,11 +796,14 @@ class AuctionLifecycleService(
 
     private fun awardWinner(auction: Auction, stall: Stall, bid: Bid) {
         val awardAt = clock.instant()
+        val baseRent = purchaseSigns?.findByStall(stall.id).orEmpty().maxOfOrNull { it.price }
+            ?: stall.baseRent ?: auction.startingBid
         val updatedStall = stall.awardTo(
             if (bid.guildId != null) OwnerRef(OwnerType.GUILD, bid.guildId) else OwnerRef.solo(bid.bidder),
             bid.amount,
             awardAt,
             awardAt.plus(RentTimingPolicy.collectionInterval(config)),
+            baseRent = baseRent,
         )
         val payout = sellerPayment(auction, stall, bid)
         auctionRepository.commitTransition(auction, auction.close(), updatedStall, payout)

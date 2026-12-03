@@ -6,8 +6,7 @@ import net.badgersmc.nexus.annotations.Service
 /**
  * Rewrites every stall's stored rent terms to the current compatibility policy.
  *
- * Acquisition-price rent is derived from each stall's persisted winning bid, so legacy rent terms
- * do not affect current charges. `/em rent resync` can still rewrite stored terms for compatibility.
+ * Current rent is recorded on each stall separately from the compatibility terms. `/em rent resync` can still rewrite stored terms for compatibility.
  *
  * Uses [DefaultRentTermsProvider] so the value reflects live config after `/em reload` (fixes #64).
  */

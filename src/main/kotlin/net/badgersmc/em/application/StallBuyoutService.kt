@@ -239,6 +239,7 @@ class StallBuyoutService(
                 request.price,
                 now,
                 now.plus(RentTimingPolicy.collectionInterval(config)),
+                baseRent = request.price,
             )
             stalls.save(awarded)
             return awarded
