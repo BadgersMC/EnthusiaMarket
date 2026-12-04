@@ -1,6 +1,7 @@
 package net.badgersmc.em
 
 import net.badgersmc.em.config.EnthusiaMarketConfig
+import net.badgersmc.em.application.DefaultRentTermsProvider
 import net.badgersmc.em.domain.stall.RentTerms
 import net.badgersmc.em.domain.stall.StallId
 import kotlin.test.Test
@@ -21,13 +22,11 @@ class EnthusiaMarketPluginTest {
         val cfg = EnthusiaMarketConfig()
         assertEquals("world", cfg.market.world)
         assertEquals("stall", cfg.market.regionPrefix)
-        assertEquals("formula", cfg.rent.mode)
+        assertEquals("purchase_price", cfg.rent.mode)
     }
 
-    @Test fun `RentTerms can be created from config`() {
-        val cfg = EnthusiaMarketConfig()
-        val rent = RentTerms.formula(cfg.rent.formulaPct)
-        assertEquals(1.0, rent.pct)
+    @Test fun `default rent policy is purchase price`() {
+        assertEquals(RentTerms.purchasePrice(), DefaultRentTermsProvider().current())
     }
 
     @Test fun `StallId ensures non-blank value`() {

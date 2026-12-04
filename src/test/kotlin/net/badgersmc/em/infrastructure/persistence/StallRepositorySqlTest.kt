@@ -6,6 +6,7 @@ import net.badgersmc.em.domain.stall.OwnerRef
 import net.badgersmc.em.domain.stall.RentTerms
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallId
+import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.domain.stall.StallState
 import java.util.UUID
 import javax.sql.DataSource
@@ -51,8 +52,67 @@ class StallRepositorySqlTest {
         assertEquals(StallState.UNOWNED, found.state)
     }
 
+    @Test fun `reloaded transfer drops former delegation and preserves the new owners later additions`() {
+        val oldOwner = UUID.randomUUID()
+        val oldMember = UUID.randomUUID()
+        val buyer = UUID.randomUUID()
+        val newMember = UUID.randomUUID()
+        val held = newUnowned("transferred").copy(
+            state = StallState.OWNED, owner = OwnerRef.solo(oldOwner), members = setOf(oldMember),
+        )
+        repo.create(held)
+        val at = java.time.Instant.parse("2026-10-19T12:00:00Z")
+        repo.save(held.awardTo(OwnerRef.solo(buyer), 100, at, at.plusSeconds(86400)))
+        val reloaded = assertNotNull(StallRepositorySql(ds).findById(held.id))
+        assertEquals(OwnerRef.solo(buyer), reloaded.owner)
+        assertEquals(emptySet(), reloaded.members)
+        val guilds = io.mockk.mockk<net.badgersmc.em.domain.ports.GuildProvider>(relaxed = true)
+        kotlin.test.assertFalse(reloaded.canManage(oldOwner, guilds))
+        kotlin.test.assertFalse(reloaded.canManage(oldMember, guilds))
+        repo.save(reloaded.addMember(newMember))
+        val current = assertNotNull(StallRepositorySql(ds).findById(held.id))
+        val regions = io.mockk.mockk<net.badgersmc.em.domain.ports.RegionMemberSync>(relaxed = true)
+        val sync = net.badgersmc.em.application.StallRegionAccessService(
+            guilds, regions, net.badgersmc.em.domain.ports.MarketMutationGate.Open,
+        )
+        repeat(2) { kotlin.test.assertTrue(sync.sync(current)) }
+        io.mockk.verify(exactly = 2) { regions.setOwner("world", "transferred", buyer) }
+        io.mockk.verify(exactly = 2) { regions.addMember("world", "transferred", newMember) }
+        io.mockk.verify(exactly = 0) { regions.addMember(any(), any(), oldMember) }
+        assertEquals(setOf(newMember), assertNotNull(repo.findById(held.id)).members)
+    }
+
     @Test fun `unknown id returns null`() {
         assertNull(repo.findById(StallId("nope")))
+    }
+
+    @Test fun `delete removes only an unowned stall with no references`() {
+        val stall = newUnowned("delete-me")
+        repo.create(stall)
+        assertEquals(StallRepository.DeleteResult.DELETED, repo.deleteIfUnowned(stall.id))
+        assertNull(repo.findById(stall.id))
+    }
+
+    @Test fun `delete refuses owned stall`() {
+        val stall = newUnowned("owned").copy(state = StallState.OWNED, owner = OwnerRef.solo(UUID.randomUUID()))
+        repo.create(stall)
+        assertEquals(StallRepository.DeleteResult.NOT_UNOWNED, repo.deleteIfUnowned(stall.id))
+        assertNotNull(repo.findById(stall.id))
+    }
+
+    @Test fun `delete refuses stalls with retained references`() {
+        val stall = newUnowned("referenced")
+        repo.create(stall)
+        ds.connection.use { conn -> conn.prepareStatement(
+            "INSERT INTO favorites (player_uuid, stall_id, favorited_at) VALUES (?, ?, ?)"
+        ).use { ps ->
+            ps.setString(1, UUID.randomUUID().toString())
+            ps.setString(2, stall.id.value)
+            ps.setLong(3, 1)
+            ps.executeUpdate()
+        } }
+        assertEquals(StallRepository.DeleteResult.REFERENCED, repo.deleteIfUnowned(stall.id))
+        assertNotNull(repo.findById(stall.id))
     }
 
     @Test fun `byState filters correctly`() {

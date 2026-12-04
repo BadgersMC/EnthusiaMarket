@@ -11,6 +11,7 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.plugin.Plugin
 import java.time.Instant
+import net.badgersmc.em.interaction.MarketTime
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -65,7 +66,7 @@ class RentLoginWarningListener(
 
     private fun sendNotice(player: org.bukkit.entity.Player, warning: RentLoginWarningService.Warning) {
         player.sendMessage(lang.msg(if (warning.grace) "rent_warning.grace" else "rent_warning.due",
-            "stall" to warning.stallId, "deadline" to warning.deadline.toString()))
+            "stall" to warning.stallId, "deadline" to MarketTime.dateTime(warning.deadline)))
         if (warning.insufficientFunds) player.sendMessage(lang.msg(
             if (warning.guildPayer) "rent_warning.guild_funds" else "rent_warning.personal_funds", "amount" to warning.amount))
     }

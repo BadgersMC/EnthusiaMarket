@@ -1,5 +1,13 @@
 # Implementation — EnthusiaMarket
 
+## Hanging purchase signs (REQ-414)
+
+The purchase-sign click and break listeners use Paper's `Tag.ALL_SIGNS` material tag so ceiling and wall hanging signs follow the same registered-sign routing and cleanup behavior as ordinary signs. Unregistered signs remain untouched.
+
+## In-game irregular stall region editor (REQ-410)
+
+`/em region edit <stallId>` opens a temporary, operator-only selection in the configured Market world. Left-click solid floor blocks to add polygon corners; right-click or `/em region undo` removes the latest corner from the active floor. Use `/em region addfloor` after completing an outline to start another level, and `/em region removefloor` to discard the active level. Each outline has its own floor height; `/em region height <topY>` sets the shared inclusive maximum scan height. Each footprint contributes air above its marked floor, so upper levels may extend beyond the lower footprint. Overlapping air is deduplicated. For each footprint column, the editor finds the highest solid block within the range and selects every air block below it. `/em region preview` privately renders disjoint cuboid outlines for 30 seconds. One `/em region confirm` after the latest preview writes the entire union; any edit requires another preview. `/em region cancel` discards the draft. The canonical stall ID is a one-block denied marker; exact air volume is stored as `__air_####` child cuboids. Member and owner updates, stall lookup, volume measurement and schematic restore clipping treat those pieces as one stall. Region volume is captured before tenancy cleanup and restored only within the saved component regions. A newly created WorldGuard region still needs `/em import` to register in Market storage.
+
 ## Search stock feedback (REQ-380)
 
 SearchResultsMenu.open applies its existing stock filter before constructing a
@@ -217,6 +225,8 @@ The V029 reconciliation is the release-time companion to the runtime invariants 
 2. Bedrock dispatcher checks `FloodgateApi.isFloodgatePlayer(uuid)`.
 3. If true → render Cumulus form; else → Bukkit inventory GUI.
 
+Floodgate is optional on servers without Bedrock clients. If its API cannot link at menu detection time, `PlatformDetectionService` treats the player as Java and retains the ordinary inventory-menu path (REQ-412).
+
 ### 4.6 Hopper control hot path (REQ-281/282)
 
 1. `InventoryMoveItemEvent` fires (once per hopper transfer tick, the highest-frequency event on the server).
@@ -284,3 +294,51 @@ V033 stores receipt IDs, remaining lots, stock events and sale attribution.
 Reporting adapters authorize through the existing GuildProvider and reuse date
 window values. No economic write path or XP policy is added by reporting.
 See [stall-accounting.md](stall-accounting.md) for proof and release boundaries.
+
+## Routed finder and glowing displays (REQ-388/389)
+
+REQ-386 privacy refinement: FinderWaypointPrivacy filters outgoing waypoint packets at the optional PacketEvents infrastructure boundary. A concurrent per-viewer UUID allowlist admits only the explicitly selected destination; UNTRACK remains unconditional and unrelated packets are untouched. Player/named/other waypoints are blocked while idle and active. Initialization removes already cached online-player markers; shutdown clears guide output before unregistering the filter. No Bukkit queries run on the packet thread, and no gamerules, attributes, schema or companion APIs change. See finder-privacy-verification.md for regression and delivery evidence.
+
+REQ-387 command dispatch uses explicit `trail stop` and `trail mode` Nexus subcommands. The pinned Paper registrar attaches execution only after the final declared argument and does not honor Kotlin parameter defaults; stop therefore declares no arguments, while mode declares one required value. The existing finder service owns all cleanup and preference validation. A regression test scans the actual command class and executes the actual Nexus-built Brigadier tree, including permission denial and console behavior.
+
+FinderRoutePlanner owns bounded explicit-graph shortest paths; FinderPulsePlanner samples the remaining polyline with a time phase. FinderTrailTracker advances route points and preserves the selected shop as its arrival target. FinderBeamPlanner emits complete footprint edges/pillars plus an exact-sign box. FinderGlowRenderer owns private, nonpersistent Paper display lifecycle and global/per-recipient caps; owned UUIDs are excluded from EntityLimitListener rescans. Existing particles remain the fallback. FinderClientSupport centralizes optional Floodgate detection with a null-safe absent-runtime path. No domain imports Bukkit, no schema or companion API changes. Configuration and operator route examples: finder-enhancements.md. SPEAR evidence: finder-enhancements-verification.md.
+
+## Ownership access recovery
+
+StallRegionAccessService shares lifecycle-aware region access replacement between the startup/world-load listener and administrative resync. The database remains authoritative; automatic recovery touches no rent, shops, flags or member records. Moderation holds/reservations and seller-owned auctions are preserved. See [stall-access-recovery.md](stall-access-recovery.md) for ticket evidence, the state matrix, dated-snapshot limits and verification.
+
+Management rejects forfeited, vacant and held ownership provenance. StallMemberService consults the durable moderation gate and saves additions before external grants; repeating a persisted addition retries its projection. Existing seller-auction access and current legitimate members are retained.
+
+## Native management UI corrections
+
+ShopCommands registers an explicit zero-argument delete handler alongside the existing mode handler. SearchResultsMenu distinguishes a new command search from an in-menu filter transition so empty filters close previous results without closing unrelated inventories on initial empty searches. BulkTrustMenu supplies localized selection text through the compatible `sel` placeholder; confirmation remains the persistence boundary. Requirements390–392 and evidence: [native-ui-fixes-verification.md](native-ui-fixes-verification.md).
+
+REQ-393 similarly registers an explicit player-name-only trust handler that delegates to the existing `menu` path. The mode overload preserves explicit menu/all behavior; no GUI, application service or permission policy changes. Evidence: [trust-command-verification.md](trust-command-verification.md).
+
+REQ-395 keeps owner-list availability presentation separate from trade eligibility: BUY entries explain live capacity/funds checks, admin entries use localized Unlimited stock, and finite SELL/TRADE counts retain stock division. Localized status components are serialized as MiniMessage before entering Nexus's parsed string placeholder, preserving existing styles and templates without component debug output. See [owner-display-verification.md](owner-display-verification.md).
+
+Weekly solo award attribution reads the stall owner's current Paper name on the trade thread. At startup an infrastructure adapter reads the server profile cache once for last-known names, keyed by exact UUID. Ambiguous names are ignored. The captured UUID remains the stall owner and NPC representative even when the shop was created by a different player.
+
+## Safe stall region removal and overlap trimming (REQ-415)
+
+`/em region delete <stallId>` removes the exact canonical WorldGuard root and `__air_` children and unregisters the Market stall only when its state is `UNOWNED`. The repository refuses deletion when SQL foreign keys or retained access/auction-award references exist. WorldGuard state is restored if Market unregistering fails. On region preview, candidate air blocks already contained by another canonical stall are removed from the draft before cuboid generation. The preview reports the number trimmed; the other stall remains untouched. An empty remainder is rejected. Confirmation revalidates and saves only if the resulting boxes and trim count still match the fresh preview.
+
+`/em region audit` is a read-only operator check for overlaps already present in WorldGuard. It compares logical stalls using their actual regions, treats air pieces as the geometry when present, allows vertically stacked regions with disjoint Y ranges, and reports pairs that exceed its bounded legacy-shape scan budget as unverified. It never edits or deletes regions.
+
+## Complete purchase-price import (REQ-420)
+
+`/em sign prices import <file>` accepts a UTF-8 `stall_id,price` CSV from the plugin's `purchase-sign-prices` data folder. The application validates exact equality with all registered stall IDs before persistence. The SQL repository confirms every target has a bound purchase sign and updates all matching signs in a single transaction; failed validation or SQL work rolls back. The command then redraws updated signs whose chunks are loaded and refreshes the cache for later redraws. Auction lots are unaffected. The current size-based BUILD schedule is preserved at `docs/data/build-stall-prices.csv`.
+
+## Auction recovery and batch price floors
+
+The normal auction lookup is time bounded. Emergency orphan recovery instead checks the persisted OPEN state so that an expired bid remains pending settlement. Cancellation and settlement use the auction transition transaction to save any stall release and refund obligation together. Cache invalidation, shop cleanup and region updates run after the database commit.
+
+A sized batch reads purchase sign prices once, uses the highest price per stall as a minimum, and applies any higher command floor. Each lot uses the guarded SQL listing transaction already used by the reviewed CSV flow.
+
+## Stall base rent and readable deadlines (REQ-426, REQ-427)
+
+Auction settlement saves the amount paid and the base rent in the same transaction as ownership. The registered stall price is used when present. For a signless stall, a previously recorded base rate or that auction's opening bid supplies the rate. A direct purchase records its sign price. Private sale and ownership release preserve the stored base rate.
+
+V041 backfills the rate without rewriting winning bids, ownership, payment records or due dates. It checks registered prices first, then closed lots with a matching buyer and winning amount while excluding known refunds, then legacy flat rates. A legacy stall with insufficient evidence has no base charge. A moderation hold or restore leaves the independent base-rate column intact.
+
+The sign and renewal services read the same rate. Chat formatting is applied at the presentation boundary using explicit UTC for absolute timestamps and words for command duration confirmations.

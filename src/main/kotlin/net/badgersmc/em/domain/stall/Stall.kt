@@ -54,10 +54,17 @@ data class Stall(
      * moderation reservation advances it so stale ownership writes fail.
      */
     val moderationRevision: Long = 0L,
+    /** Stall price used for renewal, retained independently of ownership and sale proceeds. */
+    val baseRent: Long? = null,
 ) {
     init {
         require(moderationRevision >= 0L) { "moderationRevision must not be negative" }
+        require(baseRent == null || baseRent >= 0L) { "Base rent must not be negative" }
     }
+
+    /** Daily renewal uses a recorded base rate, including legacy flat terms. */
+    val rentPerDay: Long
+        get() = if (winningBid <= 0L) 0L else baseRent ?: rentTerms.flatAmount.coerceAtLeast(0L)
 
     /**
      * Add [playerUuid] to the member roster. Idempotent — re-adding an
@@ -91,7 +98,13 @@ data class Stall(
     fun isActiveGuildStall(): Boolean =
         state in setOf(StallState.OWNED, StallState.GRACE) && owner.type == OwnerType.GUILD
 
-    fun awardTo(newOwner: OwnerRef, winningBid: Long, at: Instant, nextRentAt: Instant): Stall {
+    fun awardTo(
+        newOwner: OwnerRef,
+        winningBid: Long,
+        at: Instant,
+        nextRentAt: Instant,
+        baseRent: Long? = this.baseRent,
+    ): Stall {
         require(newOwner.type != OwnerType.NONE) { "Cannot award stall to nobody" }
         require(winningBid > 0) { "Winning bid must be positive" }
         return copy(
@@ -99,6 +112,7 @@ data class Stall(
             owner = newOwner,
             ownerSince = at,
             winningBid = winningBid,
+            baseRent = baseRent,
             members = emptySet(),
             nextRentAt = nextRentAt,
         )
@@ -126,6 +140,10 @@ data class Stall(
      * @return `true` if the player is authorised, `false` otherwise.
      */
     fun canManage(playerUuid: UUID, guildProvider: GuildProvider): Boolean {
+        // A retained owner ID after forfeiture is settlement provenance, not authority.
+        if (state in setOf(StallState.UNOWNED, StallState.EMERGENCY_AUCTIONING, StallState.MODERATION_HOLD)) {
+            return false
+        }
         return when (owner.type) {
             OwnerType.NONE -> false
             OwnerType.SOLO -> {

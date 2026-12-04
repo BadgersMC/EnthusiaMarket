@@ -1,5 +1,7 @@
 package net.badgersmc.em.infrastructure.listeners
 
+import net.badgersmc.em.interaction.EmergencyShopPreview
+import net.badgersmc.em.interaction.MarketText
 import net.badgersmc.em.application.StallBuyoutService
 import net.badgersmc.em.application.StallRentExtensionService
 import net.badgersmc.em.config.EnthusiaMarketConfig
@@ -17,7 +19,6 @@ import net.badgersmc.nexus.annotations.Component
 import net.badgersmc.nexus.i18n.LangService
 import net.kyori.adventure.text.Component as AdventureComponent
 import net.kyori.adventure.text.event.ClickEvent
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Material
 import org.bukkit.Tag
 import org.bukkit.event.EventHandler
@@ -106,16 +107,19 @@ open class PurchaseSignClickListener(
             }
             StallState.AUCTIONING, StallState.RE_AUCTIONING, StallState.EMERGENCY_AUCTIONING -> {
                 player.sendMessage(
-                    lang.msg("purchase_sign.msg.auction_live", "stall" to sign.stallId.value)
+                    lang.msg("purchase_sign.msg.auction_bid_hint", "stall" to sign.stallId.value)
                 )
                 val auction = auctions.findOpenByStall(sign.stallId)
                 if (auction != null) {
-                    val cmd = "/em bid ${auction.id} "
+                    if (stall.state == StallState.EMERGENCY_AUCTIONING) {
+                        EmergencyShopPreview.send(EmergencyShopPreview.Request(player, auction, 1, auctions, lang))
+                    }
+                    val cmd = "/em bid ${sign.stallId.value} "
                     player.sendMessage(
-                        AdventureComponent.text("  /em bid ", NamedTextColor.GRAY)
-                            .append(AdventureComponent.text(auction.id.value, NamedTextColor.YELLOW)
+                        AdventureComponent.text("  /em bid ", MarketText.cream)
+                            .append(AdventureComponent.text(sign.stallId.value, MarketText.gold)
                                 .clickEvent(ClickEvent.suggestCommand(cmd)))
-                            .append(AdventureComponent.text(" <amount>", NamedTextColor.GRAY))
+                            .append(AdventureComponent.text(" <amount>", MarketText.cream))
                     )
                 }
             }
@@ -185,6 +189,5 @@ open class PurchaseSignClickListener(
         player.sendMessage(msg)
     }
 
-    private fun isSignMaterial(m: Material): Boolean =
-        Tag.SIGNS.isTagged(m) || Tag.WALL_SIGNS.isTagged(m)
+    private fun isSignMaterial(m: Material): Boolean = Tag.ALL_SIGNS.isTagged(m)
 }

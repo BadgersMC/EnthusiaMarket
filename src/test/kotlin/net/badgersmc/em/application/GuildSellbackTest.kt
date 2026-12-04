@@ -21,7 +21,8 @@ class GuildSellbackTest {
     private val regions = mockk<RegionMemberSync>(relaxed = true)
     private val ip = mockk<IpLimiter>(relaxed = true)
     private val stall = Stall(StallId("s1"), "s1", "world", StallState.OWNED, OwnerRef.guild(guildId),
-        Instant.now(), 100, RentTerms.formula(1.0), nextRentAt = Instant.now().plusSeconds(3 * 86400))
+        Instant.now(), 45_000, RentTerms.formula(1.0),
+        nextRentAt = Instant.now().plusSeconds(3 * 86400), baseRent = 100)
     private val service = StallSellbackService(stalls, shops, offers, economy, guilds, EnthusiaMarketConfig(), regions, ipLimiter = ip)
 
     @BeforeTest fun setup() {
@@ -35,17 +36,32 @@ class GuildSellbackTest {
 
     @Test fun `guild sellback pays guild rather than acting member`() {
         val quote = assertIs<StallSellbackService.QuoteResult.Ok>(service.quote(stall.id, actor)).quote
-        assertTrue(quote.refund > 0)
+        assertEquals(200L, quote.refund)
         assertIs<StallSellbackService.ExecuteResult.Sold>(service.execute(stall.id, actor))
-        verify { guilds.bankDeposit(guildId, quote.refund) }
+        verifyOrder {
+            stalls.savePendingSellback(any())
+            guilds.bankDeposit(guildId, quote.refund)
+            stalls.finishSellbackAccess(stall)
+        }
         verify(exactly = 0) { economy.deposit(any(), any()) }
         verify { regions.clearOwnersAndMembers("world", "s1") }
+    }
+
+    @Test fun `guild sellback values prepaid periods at their recorded payment`() {
+        every { stalls.futureRentPayments(stall, any()) } returns listOf(150L, 45_000L)
+
+        val quote = assertIs<StallSellbackService.QuoteResult.Ok>(service.quote(stall.id, actor)).quote
+        assertEquals(2, quote.refundedPeriods)
+        assertEquals(45_150L, quote.refund)
+        assertIs<StallSellbackService.ExecuteResult.Sold>(service.execute(stall.id, actor))
+        verify { guilds.bankDeposit(guildId, 45_150L) }
     }
 
     @Test fun `failed guild refund restores ownership without clearing access`() {
         every { guilds.bankDeposit(guildId, any()) } returns false
         assertIs<StallSellbackService.ExecuteResult.Rejected>(service.execute(stall.id, actor))
         verify { stalls.save(stall) }
+        verify(exactly = 0) { stalls.finishSellbackAccess(any()) }
         verify(exactly = 0) { regions.clearOwnersAndMembers(any(), any()) }
         verify(exactly = 0) { ip.releaseStallByOwnerId(any()) }
     }

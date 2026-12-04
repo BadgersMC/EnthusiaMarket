@@ -27,8 +27,8 @@ class StallRentExtensionServiceTest {
     private val guildId = "guild-1111"
     private val now = Instant.parse("2026-05-24T10:00:00Z")
 
-    // Flat 50-coin rent on a 1000-coin stall -> dailyRent = 50L, amount = max(50, 1) = 50L
-    private val expectedAmount = 50L
+    // Renewal costs the stored base rent, even when the purchase bid was much higher.
+    private val expectedAmount = 150L
 
     private val soloStall = Stall(
         id = stallId,
@@ -37,7 +37,8 @@ class StallRentExtensionServiceTest {
         state = StallState.OWNED,
         owner = OwnerRef.solo(playerUuid),
         ownerSince = now.minus(Duration.ofDays(5)),
-        winningBid = 1000L,
+        winningBid = 45_000L,
+        baseRent = expectedAmount,
         rentTerms = RentTerms.flat(50L)
     )
 
@@ -48,7 +49,8 @@ class StallRentExtensionServiceTest {
         state = StallState.OWNED,
         owner = OwnerRef.guild(guildId),
         ownerSince = now.minus(Duration.ofDays(5)),
-        winningBid = 1000L,
+        winningBid = 45_000L,
+        baseRent = expectedAmount,
         rentTerms = RentTerms.flat(50L)
     )
 
@@ -134,7 +136,7 @@ class StallRentExtensionServiceTest {
         verify(exactly = 0) { svc.guildProvider.bankDeposit(any(), any()) }
 
         // The stall was persisted with a pushed timer.
-        verify { svc.stallRepo.save(match { it.state == StallState.OWNED && it.nextRentAt != null }) }
+        verify { svc.stallRepo.savePaidExtension(match { it.state == StallState.OWNED && it.nextRentAt != null }, match { it.payer == OwnerRef.guild(guildId) && it.amount == expectedAmount }) }
     }
 
     // --- extend: guild stall with insufficient bank is rejected ---
@@ -178,7 +180,7 @@ class StallRentExtensionServiceTest {
         verify(exactly = 0) { svc.guildProvider.bankDeposit(any(), any()) }
 
         // The stall was persisted with a pushed timer.
-        verify { svc.stallRepo.save(match { it.state == StallState.OWNED && it.nextRentAt != null }) }
+        verify { svc.stallRepo.savePaidExtension(match { it.state == StallState.OWNED && it.nextRentAt != null }, match { it.payer == OwnerRef.solo(playerUuid) && it.amount == expectedAmount }) }
     }
 
     @Test

@@ -4,11 +4,9 @@ import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.nexus.annotations.Service
 
 /**
- * Rewrites every stall's stored rent terms to the current config default (REQ-003 support).
+ * Rewrites every stall's stored rent terms to the current compatibility policy.
  *
- * Stall rent terms are snapshotted per-stall at import time, so a config change (e.g. switching to
- * flat rent) does NOT reach already-imported stalls. `/em rent resync` calls this to push the current
- * default rent onto every existing stall. Opt-in, mirrors how `/em import` re-applies region flags.
+ * Current rent is recorded on each stall separately from the compatibility terms. `/em rent resync` can still rewrite stored terms for compatibility.
  *
  * Uses [DefaultRentTermsProvider] so the value reflects live config after `/em reload` (fixes #64).
  */
@@ -19,7 +17,7 @@ class RentTermsResyncService(
 ) {
     private val log = java.util.logging.Logger.getLogger(RentTermsResyncService::class.java.name)
 
-    /** Set every stall whose stored terms differ from the live config default to it.
+    /** Set every stall whose stored terms differ from the current compatibility policy.
      *  Returns the count changed. Logs progress every 50 stalls. */
     fun resync(): Int {
         val currentRent = rentTermsProvider.current()

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market auction launch preview</title>
+<style>
+:root{color-scheme:dark;color:#fff6e0;background:#171b20;font:1rem system-ui,sans-serif}
+main{max-width:43rem;margin:auto;padding:clamp(1rem,5vw,2.5rem)}
+label{display:block;margin-block:1rem .35rem}
+select,button{font:inherit;min-height:44px;padding:.5rem;max-width:100%}
+section{margin-block:1rem;padding:1rem;border-radius:.4rem;background:#28303a}
+.sign{background:#594027;text-align:center;font:1rem/1.45 monospace}
+#notice,button{color:#ffcf1f} output{display:block;margin-top:.5rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Market auction launch</h1>
+  <label for="result">Batch outcome</label>
+  <select id="result">
+    <option value="10">10 stalls opened</option>
+    <option value="3">3 stalls opened</option>
+    <option value="1">1 stall opened</option>
+    <option value="0">No stalls opened</option>
+  </select>
+  <section>
+    <h2>Server chat</h2>
+    <p id="notice" aria-live="polite"></p>
+    <button id="browse">/em auctions</button>
+  </section>
+  <section id="stall">
+    <h2>Live stall sign</h2>
+    <p class="sign">[EM]<br>stall4<br>Bid: 50<br>/em auctions</p>
+    <button id="bid">Click the stall sign</button>
+  </section>
+  <output id="action" aria-live="polite"></output>
+  <p><small>Simulated chat and sign text. The examples use a one-hour batch.</small></p>
+</main>
+<script>
+const get = id => document.getElementById(id);
+function render() {
+    const count = Number(get("result").value);
+    const notice = count === 1
+        ? "[Market] A Market auction is live! 1 stall is up for auction for 1 hour."
+        : "[Market] Market auctions are live! " + count + " stalls are up for auction for 1 hour.";
+    get("notice").textContent = count ? notice + " Use /em auctions to bid." : "No server-wide announcement.";
+    get("browse").hidden = !count;
+    get("stall").hidden = !count;
+    get("action").textContent = "";
+}
+get("result").addEventListener("change", render);
+get("browse").addEventListener("click", () => { get("action").textContent = "Opens the auction browser."; });
+get("bid").addEventListener("click", () => { get("action").textContent = "Suggests /em bid stall4 <amount>."; });
+render();
+</script>
+</body>
+</html>

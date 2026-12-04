@@ -1,5 +1,6 @@
 package net.badgersmc.em.application
 
+import net.badgersmc.em.domain.stall.RentPayment
 import net.badgersmc.em.events.StallStateChangedEvent
 import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.ports.EconomyProvider
@@ -55,17 +56,10 @@ class StallRentExtensionService(
 
         prepaidCapRejection(stall)?.let { return it }
 
-        // Floor to at least 1 unit whenever the stall had a real buy
-        // price. Default rent.formulaPct (0.01) on a 1000-coin stall
-        // computes to 0.0001 → toLong() = 0, which previously let
-        // players infinite-extend for free. The floor closes that hole
-        // until operators tune formulaPct (typically 1.0 = 1% per
-        // period). True rent-free stalls (winningBid <= 0) keep the
-        // no-charge path so admin-gifted regions don't surprise-bill.
-        val computed = stall.rentTerms.dailyRent(stall.winningBid)
-        val amount = if (stall.winningBid > 0L) maxOf(computed, 1L) else computed
+        // Every renewal period uses the recorded stall base rate.
+        val amount = stall.rentPerDay
         if (amount <= 0) {
-            // Truly rent-free (winningBid == 0). Bump the timer for
+            // Rent-free. Bump the timer for
             // sign-display purposes; no economy involvement.
             val pushed = pushTimer(stall.nextRentAt)
             val updated = stall.copy(nextRentAt = pushed, state = StallState.OWNED)
@@ -84,8 +78,11 @@ class StallRentExtensionService(
             )
         }
 
-        val pushed = pushTimer(stall.nextRentAt)
-        persistExtension(stall, stallId, actor, amount, isGuild, pushed)
+        val paidAt = clock.instant()
+        val coveredFrom = maxOf(stall.nextRentAt ?: paidAt, paidAt)
+        val pushed = coveredFrom.plus(collectionInterval())
+        val payer = if (isGuild) stall.owner else net.badgersmc.em.domain.stall.OwnerRef.solo(actor)
+        persistExtension(stall, actor, pushed, RentPayment(payer, amount, paidAt, coveredFrom))
         return Result.Extended(pushed, amount)
     }
 
@@ -114,15 +111,16 @@ class StallRentExtensionService(
      */
     private fun persistExtension(
         stall: Stall,
-        stallId: StallId,
         actor: UUID,
-        amount: Long,
-        isGuild: Boolean,
         pushed: Instant,
+        payment: RentPayment,
     ) {
+        val stallId = stall.id
+        val amount = payment.amount
+        val isGuild = payment.payer.type == OwnerType.GUILD
         try {
             val updated = stall.copy(nextRentAt = pushed, state = StallState.OWNED)
-            stalls.save(updated)
+            stalls.savePaidExtension(updated, payment)
             fireStateChanged(stallId.value, stall.state, updated.state)
         } catch (e: Exception) {
             val refunded = try {

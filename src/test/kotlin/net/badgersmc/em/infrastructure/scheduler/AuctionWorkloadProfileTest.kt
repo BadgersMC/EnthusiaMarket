@@ -58,7 +58,7 @@ class AuctionWorkloadProfileTest {
         assertEquals(List(100) { caller }, threads)
         verify(exactly = 1) { f.auctions.findExpired() }
         verify(exactly = 100) { f.stalls.findById(any()) }
-        verify(exactly = 100) { f.auctions.save(any()) }
+        verify(exactly = 100) { f.auctions.commitTransition(any(), any(), null, null) }
         verify(exactly = 0) { f.economy.withdraw(any(), any()) }
         println("auction-profile mode=no-bid auctions=100 stall-reads=100 closes=100 " +
             "injected-read-ms=100 elapsed-ms=${(System.nanoTime() - start) / 1_000_000.0}")

@@ -41,7 +41,7 @@ class RentLoginWarningServiceTest {
     }
 
     @Test fun `grace uses original due date plus configured grace`() {
-        every { economy.balance(actor) } returns 100
+        every { economy.balance(actor) } returns 1000
         val notice = service.warnings(listOf(stall.copy(state = StallState.GRACE,
             nextRentAt = now.minusSeconds(86400))), actor, now).single()
         assertTrue(notice.grace)

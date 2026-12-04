@@ -1,5 +1,6 @@
 package net.badgersmc.em.application
 
+import net.badgersmc.em.interaction.MarketText
 import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.auction.Auction
 import net.badgersmc.em.domain.auction.AuctionRepository
@@ -19,10 +20,10 @@ import java.time.Instant
  * stall state.
  *
  * - **UNOWNED**: "Click to buy" + price.
- * - **AUCTIONING**: current bid + "/em bid" — informational, sign
+ * - **AUCTIONING**: current bid + "/em auctions" — informational, sign
  *   click is a no-op in this state per the one-shot initial-auction
  *   design.
- * - **OWNED**: owner display name + rent + time until next rent.
+ * - **OWNED**: owner display name + acquisition-price rent per day + time until next rent.
  *   Right-click prompts a confirm + extension flow handled by
  *   [StallRentExtensionService].
  * - **GRACE**: dark-red header + "Expires in…" countdown to
@@ -68,10 +69,10 @@ class PurchaseSignRenderer(
     }
 
     private fun moderationHold(sign: PurchaseSign): List<Component> = listOf(
-        Component.text("[Staff Review]"),
-        Component.text(sign.stallId.value),
-        Component.text("Unavailable"),
-        Component.text("Contact staff"),
+        Component.text("[Staff Review]", MarketText.copper),
+        Component.text(sign.stallId.value, MarketText.gold),
+        Component.text("Unavailable", MarketText.error),
+        Component.text("Contact staff", MarketText.cream),
     )
 
     private fun buyable(sign: PurchaseSign): List<Component> = listOf(
@@ -88,7 +89,7 @@ class PurchaseSignRenderer(
             lang.msg("purchase_sign.auction.line1"),
             lang.msg("purchase_sign.auction.line2", "stall" to sign.stallId.value),
             lang.msg("purchase_sign.auction.line3", "bid" to currentBid),
-            lang.msg("purchase_sign.auction.line4"),
+            lang.msg("purchase_sign.auction.browse_hint"),
         )
     }
 
@@ -119,7 +120,7 @@ class PurchaseSignRenderer(
     private fun ownedLines(@Suppress("UnusedParameter") sign: PurchaseSign, stall: Stall): List<Component> {
         val ownerName = owners.displayNameFor(stall.owner)
         val nextRent = stall.nextRentAt ?: fallbackNextRent(stall)
-        val rentAmount = stall.rentTerms.dailyRent(stall.winningBid)
+        val rentAmount = stall.rentPerDay
         return listOf(
             lang.msg("purchase_sign.owned.line1", "stall" to stall.id.value),
             lang.msg("purchase_sign.owned.line2", "owner" to ownerName),

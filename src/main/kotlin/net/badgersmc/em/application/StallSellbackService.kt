@@ -111,7 +111,7 @@ class StallSellbackService(
                 members = emptySet(),
                 nextRentAt = null,
             )
-            stalls.save(cleared)
+            if (refund > 0) stalls.savePendingSellback(cleared) else stalls.save(cleared)
 
         } catch (e: Exception) {
             return ExecuteResult.Rejected("Stall reset failed; contact an admin")
@@ -135,6 +135,9 @@ class StallSellbackService(
             } catch (_: Exception) { }
             return ExecuteResult.Rejected("Failed to deposit refund of $refund to your account")
         }
+
+        if (refund > 0) runCatching { stalls.finishSellbackAccess(stall) }
+            .onFailure { log.warning("Sellback access cleanup failed for ${stallId.value}: ${it.message}") }
 
         runCatching { ipLimiter.releaseStallByOwnerId(stall.owner.id) }
             .onFailure { log.warning("Sellback IP projection cleanup failed: ${it.message}") }
@@ -201,8 +204,8 @@ class StallSellbackService(
 
     /**
      * Refund = whole periods of prepayment beyond the current one,
-     * priced at `rentTerms.dailyRent(winningBid)` (or the floor of 1
-     * applied in the rent-extension flow).
+     * valued from receipts for this tenancy. Periods without receipts use
+     * the recorded renewal rate.
      *
      * The "current" period (today) is non-refundable — owner already
      * had the use of it. A stall with `nextRentAt <= now` has no
@@ -224,9 +227,9 @@ class StallSellbackService(
         val refundable = (periodsTotal - 1).coerceAtLeast(0)
         if (refundable <= 0) return 0L to 0
 
-        val perPeriod = stall.rentTerms.dailyRent(stall.winningBid)
-            .let { if (stall.winningBid > 0L) maxOf(it, 1L) else it }
-        return (refundable * perPeriod) to refundable
+        val payments = stalls.futureRentPayments(stall, now).take(refundable)
+        val refund = payments.sum() + (refundable - payments.size) * stall.rentPerDay
+        return refund to refundable
     }
 
     private fun collectionInterval(): Duration = try {
