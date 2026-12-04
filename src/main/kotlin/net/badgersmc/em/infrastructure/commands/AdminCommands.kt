@@ -39,6 +39,7 @@ import net.badgersmc.nexus.paper.commands.annotations.Suggests
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import net.badgersmc.nexus.scheduler.NexusScheduler
+import org.bukkit.Bukkit
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
 import java.time.Instant
@@ -335,12 +336,12 @@ class AdminCommands(
     @Permission("enthusiamarket.auction.bid")
     fun bid(
         @Context sender: CommandSender,
-        @Arg("auction") @Suggests("openAuctionIds") auction: String,
+        @Arg("auction") @Suggests("openAuctionStalls") auction: String,
         @Arg("amount") @Suggests("nextBid") amount: Long
     ) {
         val player = sender as? Player ?: run { sender.sendMessage(lang.msg("command.players_only")); return }
         val component = when (val result = auctionService.placeBid(AuctionId(auction), player.uniqueId, amount,
-            player.address.address.hostAddress ?: "unknown")) {
+            player.address?.address?.hostAddress ?: "unknown")) {
             is AuctionResult.Success -> lang.msg(
                 "admin.bid.success",
                 "amount" to (result.auction.highBid?.amount ?: amount),
@@ -356,7 +357,7 @@ class AdminCommands(
     @Permission("enthusiamarket.auction.bid")
     fun bidGuild(
         @Context sender: CommandSender,
-        @Arg("auction") @Suggests("openAuctionIds") auction: String,
+        @Arg("auction") @Suggests("openAuctionStalls") auction: String,
         @Arg("amount") @Suggests("nextBid") amount: Long,
         @Arg("guild") @Suggests("bidGuilds") guild: String? = null,
     ) {
@@ -422,6 +423,7 @@ class AdminCommands(
     fun auctionConfirm(@Context sender: CommandSender, @Arg("token") @Suggests("previewToken") token: String) = runLotCommand(sender) {
         val plan = lotImport.consume(AuctionLotImport.actor(sender), token)
         val ends = auctionService.openImportedLots(plan)
+        announceAuctionBatch(plan.lots.size, plan.duration)
         val receipt = "Opened ${plan.lots.size} lots in opening round ${plan.round}. Scheduled close ${MarketTime.dateTime(ends)}."
         plugin.logger.info("${sender.name}: $receipt")
         sender.sendMessage(Component.text(receipt, MarketText.sage))
@@ -451,7 +453,8 @@ class AdminCommands(
         @Arg("duration") @Suggests("auctionDurations") duration: String? = null,
         @Arg("batchSize") batchSize: Int? = null
     ) {
-        val component = when (val result = auctionService.startMassAuction(price, duration, batchSize)) {
+        val result = auctionService.startMassAuction(price, duration, batchSize)
+        val component = when (result) {
             is MassAuctionResult.Report -> lang.msg(
                 "admin.auction.startall.result",
                 "created" to result.created,
@@ -461,7 +464,14 @@ class AdminCommands(
             )
             is MassAuctionResult.Invalid -> lang.msg("admin.auction.startall.failure", "reason" to result.reason)
         }
+        if (result is MassAuctionResult.Report) announceAuctionBatch(result.created, result.duration)
         sender.sendMessage(component)
+    }
+
+    private fun announceAuctionBatch(count: Int, duration: java.time.Duration) {
+        if (count == 0) return
+        val key = if (count == 1) "auction.batch_live_single" else "auction.batch_live"
+        Bukkit.broadcast(lang.msg(key, "count" to count, "duration" to MarketTime.duration(duration)))
     }
 
     @Subcommand("auctions")
@@ -728,8 +738,7 @@ class AdminCommands(
                     "seconds" to sellbackConfirmWindow.seconds,
                 ))
                 sender.sendMessage(lang.msg("sellback.warn.wipe", "shops" to r.quote.shopCount))
-                sender.sendMessage(lang.msg("sellback.warn.belongings"))
-                sender.sendMessage(lang.msg("sellback.warn.schematic"))
+                sender.sendMessage(lang.msg("sellback.warn.remove_belongings"))
                 sender.sendMessage(lang.msg("sellback.warn.confirm", "stall" to stall))
             }
         }

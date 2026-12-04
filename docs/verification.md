@@ -216,3 +216,11 @@ The migration is exercised on a populated SQLite fixture with V041 pending. Date
 Full Java 25 tests and shaded build passed (1315 tests, 16 skipped, zero failures or errors). Detekt passed on Java 21. The local unmerged review JAR SHA-256 is 9B046F37246A85CCC16C39BF2405A5A197BC5C8BA5CD56F2B36EAAE799BF39C1.
 
 Review follow-up: sellback had reconstructed every unused period at the new daily rate. It now honors recorded payments for unused future coverage from the current tenancy and applies the existing proration to periods without coverage receipts. The regressions exercise a mixed 45,000/150 Raw Gold guild refund and filter out earlier tenancies, current periods, unpaid receipts and coverage outside the tenancy deadline.
+
+## Batch auction notices and stall-name bidding (REQ-428)
+
+The batch command originally sent a summary only to its sender. The sign and bidding suggestions exposed internal auction IDs even though bid resolution already accepted stall IDs. The screenshot also shows an obsolete sellback restoration warning.
+
+Market now sends one localized, clickable notice after successful batch creation, including confirmed CSV batches. The notice uses the resolved duration and the count of successfully opened auctions. Empty or rejected batches emit no public chat. Player tab completion and sign prompts use stall IDs, while typed UUIDs still route through existing bid resolution. The public notice, revised sign and confirmation text have a preview in docs/previews.
+
+Project-local EARS and state tools were absent. Native acceptance remains pending.

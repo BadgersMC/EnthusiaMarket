@@ -61,7 +61,8 @@ sealed class MassAuctionResult {
         val skipped: Int,
         val errors: Int,
         val remaining: Int,
-        val auctionIds: List<AuctionId>
+        val auctionIds: List<AuctionId>,
+        val duration: Duration,
     ) : MassAuctionResult()
 
     /** Input validation rejected the entire operation before any stall was touched. */
@@ -211,7 +212,8 @@ class AuctionLifecycleService(
             skipped = skipped,
             errors = errors,
             remaining = candidates.size - attempted,
-            auctionIds = created
+            auctionIds = created,
+            duration = duration
         )
     }
 
@@ -243,8 +245,7 @@ class AuctionLifecycleService(
                 openingRoundId = config.auction.openingRoundId.trim().ifEmpty { null },
             )
             if (auctionRepository.openImportedLots(listOf(stall to auction)) != null) return null
-            stallRepository.onExternalStateCommit(stall.id)
-            fireStateChanged(stall.id.value, stall.state, StallState.AUCTIONING)
+            publishAuctionOpening(stall)
             return Pair(auction.id, "created")
         } catch (e: Exception) {
             logger.warning("startAuctionForStall: stall ${stall.id} failed — ${e.message}")
@@ -281,13 +282,15 @@ class AuctionLifecycleService(
         val ends = now.plus(plan.duration)
         val conflict = auctionRepository.openImportedLots(importedAuctions(plan, now, ends))
         require(conflict == null) { "Stall ${conflict?.value} changed. No lots were opened." }
-        for ((stall, _) in plan.lots) {
-            runCatching { stallRepository.onExternalStateCommit(stall.id) }.onFailure {
-                logger.log(Level.WARNING, "Could not refresh auction stall ${stall.id.value}", it)
-            }
-            fireStateChanged(stall.id.value, StallState.UNOWNED, StallState.AUCTIONING)
-        }
+        for ((stall, _) in plan.lots) publishAuctionOpening(stall)
         return ends
+    }
+
+    private fun publishAuctionOpening(stall: Stall) {
+        runCatching { stallRepository.onExternalStateCommit(stall.id) }.onFailure {
+            logger.log(Level.WARNING, "Could not refresh auction stall ${stall.id.value}", it)
+        }
+        fireStateChanged(stall.id.value, stall.state, StallState.AUCTIONING)
     }
 
     private fun importedAuctions(plan: AuctionLotPlan, now: Instant, ends: Instant) =

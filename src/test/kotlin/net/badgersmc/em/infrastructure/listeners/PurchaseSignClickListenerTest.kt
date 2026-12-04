@@ -237,8 +237,10 @@ class PurchaseSignClickListenerTest {
         listener.onClick(interactEvent(player, block))
 
         verify { auctions.findOpenByStall(stallId) }
-        // Verifies the auction_live message + bid suggestion were sent
-        verify(atLeast = 2) { player.sendMessage(any<Component>()) }
+        val messages = mutableListOf<Component>()
+        verify(atLeast = 2) { player.sendMessage(capture(messages)) }
+        val expected = net.kyori.adventure.text.event.ClickEvent.suggestCommand("/em bid stall_01 ")
+        assertTrue(messages.last().children().any { it.clickEvent() == expected })
     }
 
     @Test

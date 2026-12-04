@@ -20,7 +20,7 @@ import java.time.Instant
  * stall state.
  *
  * - **UNOWNED**: "Click to buy" + price.
- * - **AUCTIONING**: current bid + "/em bid" — informational, sign
+ * - **AUCTIONING**: current bid + "/em auctions" — informational, sign
  *   click is a no-op in this state per the one-shot initial-auction
  *   design.
  * - **OWNED**: owner display name + acquisition-price rent per day + time until next rent.
@@ -89,7 +89,7 @@ class PurchaseSignRenderer(
             lang.msg("purchase_sign.auction.line1"),
             lang.msg("purchase_sign.auction.line2", "stall" to sign.stallId.value),
             lang.msg("purchase_sign.auction.line3", "bid" to currentBid),
-            lang.msg("purchase_sign.auction.line4"),
+            lang.msg("purchase_sign.auction.browse_hint"),
         )
     }
 

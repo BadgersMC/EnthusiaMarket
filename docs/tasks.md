@@ -1327,3 +1327,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Backfill existing rates from durable sign and auction records, preserve acquisition and rent history, and add a migration regression.
 - [x] Format dates and elapsed durations at the chat presentation boundary and document them with an interactive preview.
 - [ ] Verify the stall sign, renewal debit and notices in a Minecraft client after activation.
+
+## Batch auction notices and stall-name bidding (REQ-428)
+
+- [x] Broadcast one notice after a successful batch with the actual count, duration and auction browser shortcut.
+- [x] Show stall names in player bidding suggestions and clickable sign prompts. Remove outdated sellback wording.
+- [x] Cover successful, empty and rejected batch notices and the clickable stall-name bid suggestion.
+- [ ] Verify the announcement and sign interaction in a Minecraft client after activation.
