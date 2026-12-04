@@ -115,6 +115,7 @@ internal object StallCommandSuggestions {
             val player = source.sender as? Player ?: return@choices emptyList()
             nexus.getBean(AuctionLifecycleService::class).eligibleGuilds(player.uniqueId).map { it.id }
         },
+        "openAuctionStalls" to choices { nexus.getBean(AuctionRepository::class).allOpen().map { it.stallId.value } },
         "openAuctionIds" to choices { nexus.getBean(AuctionRepository::class).allOpen().map { it.id.value } },
     )
 

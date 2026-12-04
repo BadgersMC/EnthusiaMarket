@@ -237,8 +237,13 @@ class PurchaseSignClickListenerTest {
         listener.onClick(interactEvent(player, block))
 
         verify { auctions.findOpenByStall(stallId) }
-        // Verifies the auction_live message + bid suggestion were sent
-        verify(atLeast = 2) { player.sendMessage(any<Component>()) }
+        verify {
+            player.sendMessage(match<Component> { message ->
+                message.children().any {
+                    it.clickEvent() == net.kyori.adventure.text.event.ClickEvent.suggestCommand("/em bid stall_01 ")
+                }
+            })
+        }
     }
 
     @Test

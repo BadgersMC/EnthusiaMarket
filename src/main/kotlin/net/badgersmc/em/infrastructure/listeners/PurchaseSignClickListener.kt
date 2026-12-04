@@ -107,17 +107,17 @@ open class PurchaseSignClickListener(
             }
             StallState.AUCTIONING, StallState.RE_AUCTIONING, StallState.EMERGENCY_AUCTIONING -> {
                 player.sendMessage(
-                    lang.msg("purchase_sign.msg.auction_live", "stall" to sign.stallId.value)
+                    lang.msg("purchase_sign.msg.auction_bid_hint", "stall" to sign.stallId.value)
                 )
                 val auction = auctions.findOpenByStall(sign.stallId)
                 if (auction != null) {
                     if (stall.state == StallState.EMERGENCY_AUCTIONING) {
                         EmergencyShopPreview.send(EmergencyShopPreview.Request(player, auction, 1, auctions, lang))
                     }
-                    val cmd = "/em bid ${auction.id} "
+                    val cmd = "/em bid ${sign.stallId.value} "
                     player.sendMessage(
                         AdventureComponent.text("  /em bid ", MarketText.cream)
-                            .append(AdventureComponent.text(auction.id.value, MarketText.gold)
+                            .append(AdventureComponent.text(sign.stallId.value, MarketText.gold)
                                 .clickEvent(ClickEvent.suggestCommand(cmd)))
                             .append(AdventureComponent.text(" <amount>", MarketText.cream))
                     )

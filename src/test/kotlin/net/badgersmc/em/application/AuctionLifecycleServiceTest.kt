@@ -202,6 +202,7 @@ class AuctionLifecycleServiceTest {
         )
         val svc = buildService(stall = stall1, auction = null, purchaseSigns = signs)
         every { svc.stallRepo.byState(StallState.UNOWNED) } returns listOf(stall10, stall2, stall1)
+        every { svc.stallRepo.onExternalStateCommit(stall2.id) } throws IllegalStateException("Projection unavailable")
         val created = mutableListOf<Auction>()
         every { svc.auctionRepo.openImportedLots(any()) } answers {
             val (stall, auction) = firstArg<List<Pair<Stall, Auction>>>().single()

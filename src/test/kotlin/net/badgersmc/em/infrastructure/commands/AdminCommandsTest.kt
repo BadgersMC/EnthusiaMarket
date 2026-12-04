@@ -8,6 +8,8 @@ import io.mockk.verify
 import net.badgersmc.em.application.AuctionLifecycleService
 import net.badgersmc.em.application.GuildTradePolicyService
 import net.badgersmc.em.application.ImportStallsService
+import net.badgersmc.em.application.MassAuctionResult
+import java.time.Duration
 import net.badgersmc.em.application.StallMemberService
 import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.ports.GuildProvider
@@ -316,11 +318,12 @@ class AdminCommandsTest {
         freeze: net.badgersmc.em.application.MaintenanceFreezeService,
         bulkRentExtension: net.badgersmc.em.application.BulkRentExtensionService? = null,
         regions: RegionFixture = RegionFixture(),
+        auctionService: AuctionLifecycleService = relaxed(),
     ): AdminCommands {
         return AdminCommands(
             service = relaxed(), config = config, configManager = relaxed(), plugin = relaxed(),
             stalls = regions.stallRepo, stallMembers = relaxed(), stallInfo = relaxed(),
-            auctions = relaxed(), auctionService = relaxed(),
+            auctions = relaxed(), auctionService = auctionService,
             lang = lang, nexusScheduler = relaxed(), playerNameResolver = relaxed(),
             sellOffers = relaxed(), sellback = relaxed(), stallEviction = relaxed(),
             regionMembers = regions.regionMembers, regionProvisioner = regions.regionProvisioner,
@@ -332,6 +335,35 @@ class AdminCommandsTest {
     }
 
     private inline fun <reified T : Any> relaxed(): T = mockk(relaxed = true)
+
+    @Test fun `opening a batch broadcasts once with its actual auction count and duration`() {
+        val lang = mockk<net.badgersmc.nexus.i18n.LangService>()
+        val service = mockk<AuctionLifecycleService>()
+        val notice = Component.text("notice")
+        every { lang.msg("auction.batch_live", "count" to 3, "duration" to "1 hour") } returns notice
+        every { lang.msg("admin.auction.startall.result", *anyVararg()) } returns Component.empty()
+        every { service.startMassAuction(10, null, 10) } returns
+            MassAuctionResult.Report(3, 2, 1, 0, emptyList(), Duration.ofHours(1))
+        every { Bukkit.broadcast(notice) } returns 5
+
+        freezeCommands(lang, relaxed(), auctionService = service).auctionStartAll(sender, 10, null, 10)
+
+        verify(exactly = 1) { Bukkit.broadcast(any<Component>()) }
+    }
+
+    @Test fun `empty or rejected auction batches do not broadcast`() {
+        val lang = mockk<net.badgersmc.nexus.i18n.LangService>(relaxed = true)
+        val service = mockk<AuctionLifecycleService>()
+        every { service.startMassAuction(10, null, 10) } returnsMany listOf(
+            MassAuctionResult.Report(0, 2, 0, 0, emptyList(), Duration.ofHours(1)),
+            MassAuctionResult.Invalid("Invalid duration"),
+        )
+        val command = freezeCommands(lang, relaxed(), auctionService = service)
+
+        repeat(2) { command.auctionStartAll(sender, 10, null, 10) }
+
+        verify(exactly = 0) { Bukkit.broadcast(any<Component>()) }
+    }
 
     @Test fun `region resync clears forfeited ACLs but never provisions held or reserved stalls`() {
         val repo = mockk<StallRepository>(relaxed = true)

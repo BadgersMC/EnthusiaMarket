@@ -109,7 +109,7 @@ purchase_sign:
     line1: "<#F0E5CD><shadow:#000000:1>[<#FFCF1F>EM</#FFCF1F>]</shadow>"
     line2: "<shadow:#000000:1><#FFCF1F><stall></shadow>"
     line3: "<shadow:#000000:1><#FFCF1F>Bid: <bid></shadow>"
-    line4: "<shadow:#000000:1><#FFF6E0>/em bid</shadow>"
+    browse_hint: "<shadow:#000000:1><#FFF6E0>/em auctions</shadow>"
   emergency_auction:
     line1: "<#F0E5CD><shadow:#000000:1>[<#C0261D>EM</#C0261D>]</shadow>"
     line2: "<shadow:#000000:1><#FFD0C6><#C0261D><stall></#C0261D></shadow>"
@@ -140,7 +140,7 @@ purchase_sign:
     not_in_guild: "<prefix><shadow:#000000:1><#FFD0C6>You are not in a guild — cannot buy for guild</shadow>"
     no_guild_permission: "<prefix><shadow:#000000:1><#FFD0C6>You need shop management and guild bank withdrawal permissions</shadow>"
     stall_missing: "<prefix><shadow:#000000:1><#FFD0C6>Stall not found:</#FFD0C6> <#FFCF1F><stall></#FFCF1F></shadow>"
-    auction_live: "<prefix><shadow:#000000:1><#FFCF1F>Auction is live on</#FFCF1F> <#FFCF1F><stall></#FFCF1F> <#FFF6E0>— use /em bid</shadow>"
+    auction_bid_hint: "<prefix><shadow:#000000:1><#FFCF1F>Auction is live for <stall>.</#FFCF1F> <#FFF6E0>Open <click:run_command:'/em auctions'>/em auctions</click> or use the bid command below.</#FFF6E0></shadow>"
     emergency_auction_alert: "<prefix><shadow:#000000:1><#C0261D>EMERGENCY AUCTION:</#C0261D> <#FFD0C6><stall></#FFD0C6> <#FFF6E0>rent overdue — starting bid <#FFCF1F><bid></#FFCF1F>. Use <click:run_command:'/em bid'><#FFCF1F>/em bid</#FFCF1F></click> to participate.</shadow>"
     already_owned: "<prefix><shadow:#000000:1><#FFF6E0>This stall is already owned</shadow>"
     buy_no_permission: "<prefix><shadow:#000000:1><#FFD0C6>You do not have permission to buy stalls (enthusiamarket.stall.buyout)</shadow>"
@@ -202,7 +202,7 @@ sellback:
     header: "<prefix><shadow:#000000:1><#FFCF1F>Sellback quote for</#FFCF1F> <#FFCF1F><stall></#FFCF1F><#FFCF1F>: refund <#FFCF1F><refund></#FFCF1F> (<periods> period(s) prepaid, current period excluded). Confirm within <seconds>s.</shadow>"
     wipe: "<shadow:#000000:1><#FFF6E0>This will delete <#FFCF1F><shops></#FFCF1F> shop(s) bound to the stall.</shadow>"
     belongings: "<shadow:#000000:1><#FFD0C6>Any items or chests inside the region will stay where they are — you are responsible for removing them BEFORE selling back. They are not refunded.</shadow>"
-    schematic: "<shadow:#000000:1><#FFF6E0>Schematic restore is pending TDD-270 — region geometry will NOT be reverted yet.</shadow>"
+    remove_belongings: "<shadow:#000000:1><#FFD0C6>Remove your items and containers before selling back. Sellback may restore the stall when schematic restoration is enabled.</#FFD0C6></shadow>"
     confirm: "<shadow:#000000:1><#FFCF1F>Run /em sellback confirm <stall></#FFCF1F> <#FFF6E0>to proceed.</shadow>"
   success: "<prefix><shadow:#000000:1><#B6D7A8>Stall</#B6D7A8> <#FFCF1F><stall></#FFCF1F> <#B6D7A8>released. Refunded</#B6D7A8> <#FFCF1F><refund></#FFCF1F> <#B6D7A8>and wiped</#B6D7A8> <#FFCF1F><shops></#FFCF1F> <#B6D7A8>shop(s).</shadow>"
   stall_not_found: "<prefix><shadow:#000000:1><#FFD0C6>Stall not found:</#FFD0C6> <#FFCF1F><stall></#FFCF1F></shadow>"
@@ -644,6 +644,8 @@ auction:
   won: "<prefix><shadow:#000000:1><#FFF6E0>You won the auction for</#FFF6E0> <#FFCF1F><stall></#FFCF1F><#B6D7A8>.</#B6D7A8> <#FFF6E0>Final bid: <#FFCF1F><amount></shadow>"
   lost: "<prefix><shadow:#000000:1><#FFF6E0>Auction for</#FFF6E0> <#FFCF1F><stall></#FFCF1F> <#FFF6E0>ended. You did not win.</shadow>"
   no_bids: "<prefix><shadow:#000000:1><#FFF6E0>Auction for</#FFF6E0> <#FFCF1F><stall></#FFCF1F> <#FFF6E0>ended with no bids.</shadow>"
+  batch_live: "<prefix><#FFCF1F>Market auctions are live! <count> stalls are up for auction for <duration>. Use <click:run_command:'/em auctions'>/em auctions</click> to bid.</#FFCF1F>"
+  batch_live_single: "<prefix><#FFCF1F>A Market auction is live! <count> stall is up for auction for <duration>. Use <click:run_command:'/em auctions'>/em auctions</click> to bid.</#FFCF1F>"
   ending_soon: "<prefix><shadow:#000000:1><#FFCF1F>Auction for</#FFCF1F> <#FFCF1F><stall></#FFCF1F> <#FFCF1F>ends in <time>.</#FFCF1F> <#FFF6E0>Current: <#FFCF1F><amount></shadow>"
 
 bedrock:
