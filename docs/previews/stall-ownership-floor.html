@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market editable floor preview</title>
+<style>
+:root{color-scheme:dark;background:#141411;color:#f4eee1;font:1rem/1.55 system-ui,sans-serif}
+*{box-sizing:border-box}
+main{width:min(100% - 2rem,41rem);margin:clamp(1rem,5vw,3rem) auto}
+h1{font-size:clamp(1.55rem,5vw,2.3rem);line-height:1.15;margin-bottom:.55rem}
+p{margin:.55rem 0}
+.muted{color:#c7bcaa}
+.controls{display:flex;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
+button{min-height:44px;padding:.6rem .85rem;border:1px solid #827762;border-radius:.5rem;background:#28251d;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true],button:focus-visible{outline:2px solid #ffbe3f;outline-offset:2px}
+.preview{border:1px solid #63594a;border-radius:.6rem;padding:.9rem}
+.row{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(6.5rem,1fr);align-items:center;gap:.75rem;padding:.35rem 0}
+.sample{display:flex;gap:3px}
+.cell{height:2rem;flex:1;border:2px solid #7e7667;background:#302e28}
+.air .cell{background:#211e18}
+.floor .cell{border-color:#ffbe3f;background:#645025}
+.floor .cell.removed{background:#161510;border-style:dashed}
+.status{min-height:3rem;color:#ffda86}
+code{overflow-wrap:anywhere}
+</style>
+<main>
+  <h1>Editable stall floor</h1>
+  <p class="muted">Interactive cross-section of the in-game preview. Staff use <code>/em region editfloor stall4</code>, mark the exposed floor and check the gold outline before confirming.</p>
+  <div class="controls" aria-label="Floor elevation">
+    <button type="button" id="ground" aria-pressed="true">Ground floor</button>
+    <button type="button" id="upper" aria-pressed="false">Upper floor</button>
+  </div>
+  <section class="preview" aria-label="Simulated region cross-section">
+    <div class="row air"><span id="air-label">Interior air</span><div class="sample" aria-hidden="true"><span class="cell"></span><span class="cell"></span><span class="cell"></span></div></div>
+    <div class="row floor"><span id="floor-label">Editable floor</span><div class="sample" aria-hidden="true"><span class="cell"></span><span class="cell" id="surface"></span><span class="cell"></span></div></div>
+    <div class="row"><span id="below-label">Protected layer</span><div class="sample" aria-hidden="true"><span class="cell"></span><span class="cell"></span><span class="cell"></span></div></div>
+  </section>
+  <div class="controls">
+    <button type="button" id="change">Break floor block</button>
+    <button type="button" id="below">Try the block beneath</button>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <p class="muted">Gold shows the one-block-thick floor. The existing interior stays in place. This preview assumes the player already has stall build rights.</p>
+</main>
+<script>
+const state = {ground: {y: 95, removed: false}, upper: {y: 100, removed: false}};
+const byId = id => document.getElementById(id);
+let level = 'ground';
+function paint(text) {
+  const {y, removed} = state[level];
+  for (const name of Object.keys(state)) byId(name).setAttribute('aria-pressed', name === level);
+  byId('air-label').textContent = 'Interior air · Y ' + (y + 1);
+  byId('floor-label').textContent = 'Editable floor · Y ' + y;
+  byId('below-label').textContent = 'Protected layer · Y ' + (y - 1);
+  byId('surface').classList.toggle('removed', removed);
+  byId('change').textContent = removed ? 'Replace floor block' : 'Break floor block';
+  byId('status').textContent = text;
+}
+for (const name of Object.keys(state)) byId(name).addEventListener('click', () => {
+  level = name;
+  paint('');
+});
+byId('change').addEventListener('click', () => {
+  const floor = state[level];
+  floor.removed = !floor.removed;
+  paint(floor.removed ? 'The floor block breaks. The layer underneath stays protected.' : 'The replacement block is placed at the marked floor height.');
+});
+byId('below').addEventListener('click', () => paint('The block beneath the marked floor is outside the editable layer.'));
+paint('');
+</script>
+</html>

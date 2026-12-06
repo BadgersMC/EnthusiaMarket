@@ -4,6 +4,7 @@ import com.sk89q.worldedit.bukkit.BukkitAdapter
 import com.sk89q.worldguard.WorldGuard
 import net.badgersmc.em.application.StallAccessIndex
 import net.badgersmc.em.domain.stall.Stall
+import net.badgersmc.em.infrastructure.worldguard.StallRegionComponentId
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 
@@ -14,7 +15,7 @@ open class StallAccessRegions(private val index: StallAccessIndex) {
         val world = location.world ?: return emptyList()
         val manager = WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world)) ?: return emptyList()
         return manager.getApplicableRegions(BukkitAdapter.asBlockVector(location)).mapNotNull {
-            val logicalId = it.id.substringBefore("__air_")
+            val logicalId = StallRegionComponentId.root(it.id)
             index.cached(world.name, logicalId)
         }.distinctBy { it.id.value }
     }

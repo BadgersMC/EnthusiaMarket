@@ -6,6 +6,7 @@ import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.stall.OwnerType
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallRepository
+import net.badgersmc.em.infrastructure.worldguard.StallRegionComponentId
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 import org.bukkit.block.Container
@@ -34,7 +35,7 @@ open class GuildStallProtectionListener(
         val world = location.world ?: return emptyList()
         val manager = WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world)) ?: return emptyList()
         return manager.getApplicableRegions(BukkitAdapter.asBlockVector(location)).mapNotNull {
-            stalls.findByRegion(world.name, it.id)
+            stalls.findByRegion(world.name, StallRegionComponentId.root(it.id))
         }.filter { it.owner.type == OwnerType.GUILD }
     }
 

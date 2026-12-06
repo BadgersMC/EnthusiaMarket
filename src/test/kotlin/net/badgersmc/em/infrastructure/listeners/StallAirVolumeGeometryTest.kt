@@ -75,4 +75,21 @@ class StallAirVolumeGeometryTest {
             StallAirVolumeGeometry.cuboids(blocks).toSet(),
         )
     }
+
+    @Test
+    fun `editable floor visits only the marked surface and respects each outline`() {
+        val points = mutableListOf(
+            StallRegionPoint(0, 0), StallRegionPoint(2, 0), StallRegionPoint(2, 1), StallRegionPoint(0, 1),
+        )
+        val ground = StallRegionLayer(points, floorY = 50)
+        val mezzanine = StallRegionLayer(points, floorY = 54)
+
+        val floor = StallAirVolumeScanner.editableFloor(
+            listOf(ground, mezzanine, ground),
+            contains = { _, x, _ -> x in 0..1 },
+            isEditable = { x, y, z -> x == 0 && z == 0 && y in setOf(49, 50, 54) },
+        )
+
+        assertEquals(listOf(StallAirBlock(0, 50, 0), StallAirBlock(0, 54, 0)), floor)
+    }
 }

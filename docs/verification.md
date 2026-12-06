@@ -238,3 +238,8 @@ The regression checks a sign and its container in different pieces of one stall,
 The previous player commands supported purchases, auction awards and sellback, with sellback deleting linked shops. The focused command, service and SQLite tests pass with both conversion directions. They cover original acquisition and paid-through fields, shop identity and values, old shop delegates, admin shops, guild leader authority, refundable prepayment, incompatible barter and region projection recovery after a guarded write loses a race. The mobile chat simulation covers confirmation in both directions and two rejection messages.
 
 Project-local EARS and state tooling were absent. In-game command registration and client acceptance remain pending. No server was changed during verification.
+
+
+## Editable stall floors (REQ-432)
+
+A regression checks that multiple marked elevations only consider their exact floor heights. The WorldGuard fixture checks one-block depth, member-only build flags, independent roster copies, rollback restricted to floor pieces, and overlap checks against another stall's floor or legacy interior. The [interactive preview](previews/stall-ownership-floor.html) illustrates the two levels and protected lower layer. Project-local EARS and state helpers were absent. Verification in a Minecraft client remains pending.

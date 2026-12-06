@@ -36,6 +36,24 @@ internal object StallAirVolumeScanner {
         }
         return selected.toList()
     }
+
+    /** Select each outlined surface at its exact marked elevation. */
+    fun editableFloor(
+        layers: List<StallRegionLayer>,
+        contains: (StallRegionLayer, Int, Int) -> Boolean,
+        isEditable: (Int, Int, Int) -> Boolean,
+    ): List<StallAirBlock> {
+        val tiles = linkedSetOf<StallAirBlock>()
+        for (layer in layers) {
+            val y = requireNotNull(layer.floorY)
+            for (x in layer.points.minOf(StallRegionPoint::x)..layer.points.maxOf(StallRegionPoint::x)) {
+                for (z in layer.points.minOf(StallRegionPoint::z)..layer.points.maxOf(StallRegionPoint::z)) {
+                    if (contains(layer, x, z) && isEditable(x, y, z)) tiles += StallAirBlock(x, y, z)
+                }
+            }
+        }
+        return tiles.toList()
+    }
 }
 
 /** Compresses a voxel set into disjoint cuboids without filling any gaps. */

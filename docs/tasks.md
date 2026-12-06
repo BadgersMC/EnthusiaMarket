@@ -1348,3 +1348,11 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Define which owners can convert and protect existing refundable rent.
 - [x] Add the confirmation command and preserve shops and tenancy through a guarded ownership change.
 - [ ] Verify player interaction on a running server after activation.
+
+
+## Editable stall floors (REQ-432)
+
+- [x] Add a floor-only editing command for registered stalls.
+- [x] Select and preview one exposed layer using the existing interior boundary.
+- [x] Apply the floor independently and preserve existing regions and shop access.
+- [ ] Verify with a furnished stall and a player on a running server after activation.

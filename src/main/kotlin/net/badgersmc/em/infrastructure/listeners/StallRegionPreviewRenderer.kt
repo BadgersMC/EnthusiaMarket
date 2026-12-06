@@ -1,6 +1,7 @@
 package net.badgersmc.em.infrastructure.listeners
 
 import org.bukkit.Bukkit
+import org.bukkit.Color
 import org.bukkit.Particle
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
@@ -8,17 +9,17 @@ import java.util.UUID
 import kotlin.math.ceil
 import kotlin.math.max
 
-/** Draws a private outline of the exact air-volume cuboids selected for the stall. */
+/** Draws private outlines of the exact interior and editable floor cuboids. */
 internal class StallRegionPreviewRenderer(private val plugin: Plugin) {
     private val tasks = mutableMapOf<UUID, org.bukkit.scheduler.BukkitTask>()
 
     fun stop(player: Player) { tasks.remove(player.uniqueId)?.cancel() }
 
     fun render(player: Player, draft: StallRegionDraft, repeated: Boolean = false) {
-        if (Bukkit.getWorld(draft.world) == null || draft.airVolume.isEmpty()) return
+        if (Bukkit.getWorld(draft.world) == null || (draft.airVolume.isEmpty() && draft.floorVolume.isEmpty())) return
         tasks.remove(player.uniqueId)?.cancel()
         val task = plugin.server.scheduler.runTaskTimer(plugin, Runnable {
-            if (player.isOnline) draw(player, draft.airVolume)
+            if (player.isOnline) draw(player, draft.airVolume, draft.floorVolume)
         }, 0L, 10L)
         tasks[player.uniqueId] = task
         val duration = if (repeated) PREVIEW_SECONDS * 20 else 1L
@@ -27,12 +28,17 @@ internal class StallRegionPreviewRenderer(private val plugin: Plugin) {
         }, duration)
     }
 
-    private fun draw(player: Player, boxes: List<StallRegionBox>) {
-        val edges = boxes.flatMap(::edges)
-        val samples = edges.sumOf { edge -> max(abs(edge.endX - edge.startX), max(abs(edge.endY - edge.startY), abs(edge.endZ - edge.startZ))) + 1 }
+    private fun draw(player: Player, air: List<StallRegionBox>, floor: List<StallRegionBox>) {
+        val airEdges = air.flatMap(::edges)
+        val floorEdges = floor.flatMap(::edges)
+        val samples = (airEdges + floorEdges).sumOf { length(it) + 1 }
         val stride = max(1, ceil(samples.toDouble() / PARTICLE_BUDGET).toInt())
-        edges.forEach { edge -> drawEdge(player, edge, stride) }
+        airEdges.forEach { edge -> drawEdge(player, edge, stride, Particle.END_ROD, null) }
+        floorEdges.forEach { edge -> drawEdge(player, edge, stride, Particle.DUST, FLOOR_DUST) }
     }
+
+    private fun length(edge: Edge) =
+        max(abs(edge.endX - edge.startX), max(abs(edge.endY - edge.startY), abs(edge.endZ - edge.startZ)))
 
     private data class Edge(val startX: Double, val startY: Double, val startZ: Double, val endX: Double, val endY: Double, val endZ: Double)
 
@@ -47,21 +53,22 @@ internal class StallRegionPreviewRenderer(private val plugin: Plugin) {
         } }
     }
 
-    private fun drawEdge(player: Player, edge: Edge, stride: Int) {
-        val steps = max(1, max(abs(edge.endX - edge.startX), max(abs(edge.endY - edge.startY), abs(edge.endZ - edge.startZ))).toInt())
+    private fun drawEdge(player: Player, edge: Edge, stride: Int, particle: Particle, data: Particle.DustOptions?) {
+        val steps = max(1, length(edge))
         for (step in 0..steps step stride) {
             val fraction = step.toDouble() / steps
-            player.spawnParticle(Particle.END_ROD,
+            player.spawnParticle(particle,
                 edge.startX + (edge.endX - edge.startX) * fraction,
                 edge.startY + (edge.endY - edge.startY) * fraction,
                 edge.startZ + (edge.endZ - edge.startZ) * fraction,
-                1, 0.0, 0.0, 0.0, 0.0)
+                1, 0.0, 0.0, 0.0, 0.0, data)
         }
     }
 
     private fun abs(value: Double) = kotlin.math.abs(value).toInt()
 
     companion object {
+        private val FLOOR_DUST = Particle.DustOptions(Color.fromRGB(255, 190, 63), 1.0f)
         private const val PARTICLE_BUDGET = 1_200
         private const val PREVIEW_SECONDS = 30L
     }

@@ -71,7 +71,7 @@ open class WorldGuardRegionMemberSync : RegionMemberSync {
         val manager = checkNotNull(WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(bukkitWorld))) {
             "RegionMemberSync: no region manager for $world"
         }
-        return listOf(root) + manager.regions.values.filter { it.id.startsWith("${regionId}__air_") }
+        return listOf(root) + manager.regions.values.filter { StallRegionComponentId.isChild(it.id, regionId) }
     }
 
     /** Keep platform lookup separate from mutations of WorldGuard's access domains. */

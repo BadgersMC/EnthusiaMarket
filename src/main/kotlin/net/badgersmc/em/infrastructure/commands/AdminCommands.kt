@@ -979,6 +979,11 @@ class AdminCommands(
         sender.sendMessage(lang.msg(editor.begin(player, stallId)))
     }
 
+    @Subcommand("region editfloor")
+    @Permission("enthusiamarket.admin.region")
+    fun regionEditFloor(@Context sender: CommandSender, @Arg("stallId") @Suggests("stallRegionIds") stallId: String) =
+        regionCommand(sender) { it.begin(sender as Player, stallId, floorOnly = true) }
+
     @Subcommand("region delete")
     @Permission("enthusiamarket.admin.region")
     fun regionDelete(@Context sender: CommandSender, @Arg("stallId") @Suggests("stallRegionIds") stallId: String) {

@@ -39,3 +39,8 @@ Staff need an in-game way to trace an irregular stall interior, see the selected
 This is a source change on `codex/stall-region-editor-20261127`, based on fork `main` SHA `39bc541afe27e52f440b7b0ceb6bcba18b4a0bbc`. It has not been pushed, merged, installed, or activated on Build/TEST. The preview behavior, WorldGuard persistence, command permissions, and the selected stall shape still need native Minecraft acceptance after a reviewed build is installed.
 
 Project-local EARS/state helper scripts were not present; this file and `docs/tasks.md` are the manual requirement/evidence record.
+
+
+### Editable floor update
+
+For a furnished or occupied stall, start `/em region editfloor <stallId>`. Mark the exposed floor corners with left-click. Use `/em region addfloor` for any additional floor. Run `/em region preview` and inspect the gold boundary, then `/em region confirm` within 30 seconds. The existing interior region remains in place and the new floor follows normal stall build permissions. No ceiling height is required for this command.

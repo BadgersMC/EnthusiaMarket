@@ -946,3 +946,8 @@ WHEN a player creates a shop by filling in a wall sign or using the shop setup m
 ## REQ-430 - Stall ownership conversion
 
 WHEN the personal owner with guild shop management permission confirms a conversion THE SYSTEM SHALL transfer the stall to their own guild. WHEN the owning guild's leader confirms a conversion THE SYSTEM SHALL transfer it to that leader personally. THE SYSTEM SHALL preserve shop identity, stock, prices, paid-through time and rent rate, update stall and shop authority together, and enforce destination limits and existing moderation. IF the stall has an open sale, unsettled auction, refundable future rent, or a barter shop incompatible with the destination THE SYSTEM SHALL reject the conversion without changing ownership.
+
+
+## REQ-432 - Editable stall floors
+
+WHEN staff use `/em region editfloor <stallId>` and confirm the preview THE SYSTEM SHALL add or replace only the stall's marked floor region. The selected layer SHALL consist of exact-height, exposed floor blocks below that stall's existing interior. THE SYSTEM SHALL preserve the existing WorldGuard interior and ownership. IF a candidate floor would overlap a different stall, extend outside the Market parent, or expose two vertically adjacent blocks in a column THEN THE SYSTEM SHALL reject the save. Floor access SHALL follow the stall's build roster.

@@ -1,6 +1,7 @@
 package net.badgersmc.em.infrastructure.listeners
 
 import net.badgersmc.em.config.EnthusiaMarketConfig
+import net.badgersmc.em.domain.ports.MarketMutationGate
 import net.badgersmc.em.domain.ports.RegionProvisioner
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallRepository
@@ -32,12 +33,15 @@ internal data class StallRegionDraft(
     val layers: MutableList<StallRegionLayer> = mutableListOf(StallRegionLayer()),
     var topY: Int? = null,
     var airVolume: List<StallRegionBox> = emptyList(),
+    var floorVolume: List<StallRegionBox> = emptyList(),
     var overlapTrimmedBlocks: Int = 0,
     var revision: Int = 0,
     var previewedRevision: Int? = null,
     var previewedAt: Instant? = null,
     var previewedAirVolume: List<StallRegionBox>? = null,
+    var previewedFloorVolume: List<StallRegionBox>? = null,
     var previewedTrimmedBlocks: Int? = null,
+    val floorOnly: Boolean = false,
 )
 
 /** In-game polygon selection, private preview and explicit save flow (REQ-410). */
@@ -49,6 +53,7 @@ class StallRegionEditor(
     private val stalls: StallRepository,
     private val lang: LangService,
     plugin: Plugin,
+    private val mutationGate: MarketMutationGate = MarketMutationGate.Open,
 ) : Listener {
     private val drafts = ConcurrentHashMap<UUID, StallRegionDraft>()
     private val writer = StallRegionWorldGuardWriter(config, provisioner)
@@ -56,12 +61,13 @@ class StallRegionEditor(
 
     fun active(player: Player): Boolean = drafts.containsKey(player.uniqueId)
 
-    fun begin(player: Player, id: String): String {
+    fun begin(player: Player, id: String, floorOnly: Boolean = false): String {
         if (!id.matches(Regex("${Regex.escape(config.market.regionPrefix)}[0-9]+"))) return "stall_region.bad_id"
         if (Bukkit.getWorld(config.market.world) == null) return "stall_region.world_missing"
+        if (floorOnly) floorTargetError(id)?.let { return it }
         renderer.stop(player)
-        drafts[player.uniqueId] = StallRegionDraft(config.market.world, id)
-        return "stall_region.started"
+        drafts[player.uniqueId] = StallRegionDraft(config.market.world, id, floorOnly = floorOnly)
+        return if (floorOnly) "stall_region.floor_started" else "stall_region.started"
     }
 
     fun addPoint(player: Player, block: Block): String {
@@ -109,6 +115,7 @@ class StallRegionEditor(
 
     fun setTop(player: Player, y: Int): String {
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
+        if (draft.floorOnly) return "stall_region.floor_no_height"
         StallRegionDraftValidation.topError(draft, y)?.let { return it }
         draft.topY = y
         draft.invalidate()
@@ -120,30 +127,43 @@ class StallRegionEditor(
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
         draft.clearPreview()
         draft.airVolume = emptyList()
+        draft.floorVolume = emptyList()
         draft.overlapTrimmedBlocks = 0
         writer.validate(draft)?.let { return it }
         draft.previewedRevision = draft.revision
         draft.previewedAt = Instant.now()
         draft.previewedAirVolume = draft.airVolume.toList()
+        draft.previewedFloorVolume = draft.floorVolume.toList()
         draft.previewedTrimmedBlocks = draft.overlapTrimmedBlocks
         renderer.render(player, draft, repeated = true)
-        return "stall_region.previewed"
+        return if (draft.floorOnly) "stall_region.floor_previewed" else "stall_region.previewed"
     }
 
     fun confirm(player: Player): String {
         val draft = drafts[player.uniqueId] ?: return "stall_region.not_editing"
         if (!hasFreshPreview(draft)) return "stall_region.preview_required"
+        if (draft.floorOnly) floorTargetError(draft.id)?.let { return it }
         writer.validate(draft)?.let { return it }
-        if (draft.airVolume != draft.previewedAirVolume || draft.overlapTrimmedBlocks != draft.previewedTrimmedBlocks) {
+        if (draft.airVolume != draft.previewedAirVolume || draft.floorVolume != draft.previewedFloorVolume ||
+            draft.overlapTrimmedBlocks != draft.previewedTrimmedBlocks
+        ) {
             draft.clearPreview()
             renderer.render(player, draft, repeated = true)
             return "stall_region.preview_changed"
         }
         val result = writer.save(draft)
-        if (result != "stall_region.saved") return result
+        if (result != "stall_region.saved" && result != "stall_region.floor_saved") return result
         drafts.remove(player.uniqueId)
         renderer.stop(player)
         return result
+    }
+
+    private fun floorTargetError(id: String): String? {
+        val stall = stalls.findById(StallId(id)) ?: return "stall_region.market_missing"
+        if (stall.world != config.market.world || stall.regionId != id) return "stall_region.market_mismatch"
+        return if (stall.state == StallState.MODERATION_HOLD || mutationGate.isStallLocked(id)) {
+            "stall_region.floor_locked"
+        } else null
     }
 
     private fun hasFreshPreview(draft: StallRegionDraft): Boolean {
@@ -260,6 +280,7 @@ private fun StallRegionDraft.invalidate() {
         revision++
         clearPreview()
         airVolume = emptyList()
+        floorVolume = emptyList()
         overlapTrimmedBlocks = 0
     }
 
@@ -267,5 +288,6 @@ private fun StallRegionDraft.clearPreview() {
         previewedRevision = null
         previewedAt = null
         previewedAirVolume = null
+        previewedFloorVolume = null
         previewedTrimmedBlocks = null
     }
