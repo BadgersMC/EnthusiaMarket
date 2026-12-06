@@ -7,6 +7,7 @@ import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.World
+import org.bukkit.WorldBorder
 import org.bukkit.block.Block
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -97,11 +98,14 @@ class StallEffectGuard(
             val z = origin.blockZ + dz
             if (!world.isChunkLoaded(x shr 4, z shr 4)) continue
             val location = Location(world, x + 0.5, y.toDouble(), z + 0.5, origin.yaw, origin.pitch)
-            if (border.isInside(location) && safeLanding(location) &&
-                permissions.allowed(player, location, StallCapability.ENTRY)) return location
+            if (canLand(player, location, border)) return location
         }
         return null
     }
+
+    private fun canLand(player: Player, location: Location, border: WorldBorder): Boolean =
+        border.isInside(location) && safeLanding(location) &&
+            permissions.allowed(player, location, StallCapability.ENTRY)
 
     private fun safeLanding(location: Location): Boolean {
         val feet = location.block
