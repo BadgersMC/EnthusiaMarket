@@ -35,6 +35,19 @@ Results open in a GUI showing:
 - Per-trade amount, price, and remaining stock.
 - Shop owner and location.
 
+## Enchanted books
+
+Search by the enchantment name. Add a Roman numeral or a number to match an exact level. Leave the level off to accept any level.
+
+```text
+/finditem Mending
+/finditem Sharpness V
+/shop search Fire Aspect 2
+/finditem enchant:power V
+```
+
+Market checks the enchantments stored on the book, including books inside searchable shulkers and bundles. Use the `enchant:` prefix to search only books when an enchantment name also matches an item name or prefix. Use `item:enchanted_book` to find all enchanted books.
+
 ## Filter by direction
 
 Click **Shop Type** (the hopper in the top row) to cycle through:
