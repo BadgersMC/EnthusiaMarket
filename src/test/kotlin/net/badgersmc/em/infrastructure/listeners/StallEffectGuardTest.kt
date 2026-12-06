@@ -5,6 +5,8 @@ import io.mockk.mockk
 import io.mockk.unmockkAll
 import net.badgersmc.em.application.StallAccessSettingsService
 import net.badgersmc.em.domain.stall.*
+import org.bukkit.Location
+import org.bukkit.Material
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -63,6 +65,39 @@ class StallEffectGuardTest {
         every { regions.at(any()) } returns emptyList()
         guard.reconcile(player, now + 150)
         assertNull(player.getPotionEffect(PotionEffectType.INVISIBILITY))
+        guard.close()
+    }
+
+    @Test fun `newly blacklisted visitor is moved to a nearby safe exit even without a saved location`() {
+        val server = MockBukkit.mock()
+        val world = server.addSimpleWorld("market")
+        val player = server.addPlayer()
+        val inside = Location(world, 100.5, 80.0, 100.5, 90f, 10f)
+        val exit = Location(world, 103.5, 80.0, 100.5, 90f, 10f)
+        world.getChunkAt(inside).load()
+        world.getChunkAt(world.spawnLocation).load()
+        assertTrue(world.isChunkLoaded(exit.blockX shr 4, exit.blockZ shr 4))
+        world.getBlockAt(102, 79, 100).type = Material.STONE
+        world.getBlockAt(102, 80, 100).type = Material.STONE
+        world.getBlockAt(103, 79, 100).type = Material.STONE
+        player.teleport(inside)
+        val regions = mockk<StallAccessRegions>()
+        every { regions.at(any()) } returns emptyList()
+        val permissions = mockk<StallAccessListener>()
+        every { permissions.allowed(any(), any(), StallCapability.ENTRY) } answers {
+            val location = secondArg<Location>()
+            location.blockX >= 102 || location.blockX < 90
+        }
+        val guard = StallEffectGuard(MockBukkit.createMockPlugin(), regions, mockk(), permissions)
+        guard.reconcile(player)
+        assertEquals(exit, player.location)
+
+        player.teleport(inside)
+        world.getBlockAt(102, 79, 100).type = Material.AIR
+        world.getBlockAt(102, 80, 100).type = Material.AIR
+        world.getBlockAt(103, 79, 100).type = Material.AIR
+        guard.reconcile(player)
+        assertEquals(inside, player.location)
         guard.close()
     }
 }
