@@ -6,6 +6,7 @@ import net.badgersmc.em.application.GuildTradePolicyService
 import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.guild.GuildTradePolicy
 import net.badgersmc.em.domain.guild.PolicyKind
+import net.badgersmc.em.domain.guild.tradePolicyScope
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.ports.RegionProvider
 import net.badgersmc.em.domain.stall.OwnerRef
@@ -37,7 +38,8 @@ class GuildShopPolicyEntryListenerTest {
     private fun build(stall: Stall?, policy: GuildTradePolicy?): GuildShopPolicyEntryListener {
         val regions = mockk<RegionProvider>(relaxed = true)
         val stalls = mockk<StallRepository> { every { findByRegion("world", "s1") } returns stall }
-        val policySvc = mockk<GuildTradePolicyService> { every { policyToward("g1", player) } returns policy }
+        val policySvc = mockk<GuildTradePolicyService>()
+        stall?.tradePolicyScope()?.let { scope -> every { policySvc.policyToward(scope, player) } returns policy }
         val gp = mockk<GuildProvider> { every { guildById("g1") } returns GuildProvider.GuildRef("g1", "Alpha") }
         return GuildShopPolicyEntryListener(regions, stalls, policySvc, gp, lang(), EnthusiaMarketConfig())
     }
@@ -51,6 +53,14 @@ class GuildShopPolicyEntryListenerTest {
         assertTrue(plain(c).contains("embargo"))
     }
     @Test fun `no policy is silent`() { assertNull(build(guildStall(), null).warningFor("world", "s1", player)) }
-    @Test fun `solo stall is silent`() { assertNull(build(soloStall(), null).warningFor("world", "s1", player)) }
+    @Test fun `personal stall without a matching policy is silent`() {
+        assertNull(build(soloStall(), null).warningFor("world", "s1", player))
+    }
+    @Test fun `personal stall warns the selected guild`() {
+        val stall = soloStall()
+        val policy = GuildTradePolicy(requireNotNull(stall.tradePolicyScope()), "g2", PolicyKind.TARIFF, 20)
+        val warning = build(stall, policy).warningFor("world", "s1", player)
+        assertTrue(plain(requireNotNull(warning)).contains("tariff"))
+    }
     @Test fun `unknown region is silent`() { assertNull(build(null, null).warningFor("world", "s1", player)) }
 }

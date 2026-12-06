@@ -3,6 +3,10 @@ package net.badgersmc.em.application
 import net.badgersmc.em.domain.guild.GuildTradePolicy
 import net.badgersmc.em.domain.guild.GuildTradePolicyRepository
 import net.badgersmc.em.domain.guild.PolicyKind
+import net.badgersmc.em.domain.guild.PERSONAL_POLICY_PREFIX
+import net.badgersmc.em.domain.guild.tradePolicyScope
+import net.badgersmc.em.domain.stall.StallId
+import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.shop.SignDirection
 import net.badgersmc.em.events.GuildTradePolicyChangedEvent
@@ -19,6 +23,7 @@ import java.util.logging.Logger
 class GuildTradePolicyService(
     private val policies: GuildTradePolicyRepository,
     private val guildProvider: GuildProvider,
+    private val stalls: StallRepository? = null,
 ) {
     private val log = Logger.getLogger(GuildTradePolicyService::class.java.name)
 
@@ -30,9 +35,7 @@ class GuildTradePolicyService(
     }
 
     fun stanceFor(ownerGuildId: String, buyer: UUID, direction: SignDirection): TradeStance {
-        val buyerGuild = guildProvider.guildOf(buyer)?.id
-        if (buyerGuild == null || buyerGuild == ownerGuildId) return TradeStance.Allowed(1.0)
-        val policy = policies.find(ownerGuildId, buyerGuild) ?: return TradeStance.Allowed(1.0)
+        val policy = policyToward(ownerGuildId, buyer) ?: return TradeStance.Allowed(1.0)
         return when (policy.kind) {
             PolicyKind.EMBARGO -> TradeStance.Embargoed
             PolicyKind.TARIFF -> TradeStance.Allowed(factorFor(direction, policy.ratePct))
@@ -80,12 +83,24 @@ class GuildTradePolicyService(
 
     /** A guild's policy toward [buyer]'s guild, ignoring trade direction. Null for solo / own-guild / no policy. */
     fun policyToward(ownerGuildId: String, buyer: UUID): GuildTradePolicy? {
+        if (ownerGuildId.startsWith(PERSONAL_POLICY_PREFIX) && ownerGuildId.substringAfterLast(':') == buyer.toString()) return null
         val buyerGuild = guildProvider.guildOf(buyer)?.id ?: return null
         if (buyerGuild == ownerGuildId) return null
         return policies.find(ownerGuildId, buyerGuild)
     }
 
+    private fun canManage(actor: UUID, scope: String): Boolean {
+        if (!scope.startsWith(PERSONAL_POLICY_PREFIX)) {
+            return guildProvider.hasShopPermission(actor, scope, GuildProvider.GuildPermission.MANAGE_SHOPS)
+        }
+        val stallId = scope.removePrefix(PERSONAL_POLICY_PREFIX).substringBeforeLast(':')
+        if (stallId.isBlank()) return false
+        val stall = stalls?.findById(StallId(stallId)) ?: return false
+        return stall.owner.id == actor.toString() && stall.tradePolicyScope() == scope
+    }
+
     private fun fireChanged(event: GuildTradePolicyChangedEvent) {
+        if (event.ownerGuildId.startsWith(PERSONAL_POLICY_PREFIX)) return
         try {
             Bukkit.getServer()?.pluginManager?.callEvent(event)
         } catch (e: Exception) {
@@ -97,7 +112,7 @@ class GuildTradePolicyService(
         actor: UUID, ownerGuildId: String, targetGuildId: String, action: () -> PolicyResult
     ): PolicyResult {
         if (ownerGuildId == targetGuildId) return PolicyResult.Invalid("A guild cannot set a policy on itself")
-        if (!guildProvider.hasShopPermission(actor, ownerGuildId, GuildProvider.GuildPermission.MANAGE_SHOPS))
+        if (!canManage(actor, ownerGuildId))
             return PolicyResult.Denied
         return action()
     }

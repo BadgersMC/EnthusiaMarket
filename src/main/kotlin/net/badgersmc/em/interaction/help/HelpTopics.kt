@@ -112,7 +112,7 @@ object HelpTopics {
             displayName = "Guild Stalls",
             summary = "Guild-owned stalls with member access and trade policies.",
             commands = listOf(
-                HelpCommandEntry("/em guild policy", "Manage guild trade policies (tariffs, embargoes).", "/em guild policy"),
+                HelpCommandEntry("/em guild policy", "Manage tariffs and embargoes for your personal stall or your guild.", "/em guild policy"),
             ),
         ),
         HelpTopic(

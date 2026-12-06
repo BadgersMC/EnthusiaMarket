@@ -34,11 +34,11 @@ private fun bannerPattern(layer: GuildProvider.BannerPattern): Pattern? {
     return Registry.BANNER_PATTERN.get(key)?.let { Pattern(color, it) }
 }
 
-internal fun guildPolicyGuide(lang: LangService): GuiItem {
+internal fun guildPolicyGuide(lang: LangService, personal: Boolean): GuiItem {
     val guide = ItemStack(Material.WRITTEN_BOOK)
     guide.editMeta { meta ->
         meta.displayName(lang.msg("gui.guildpolicy.guide_title"))
-        meta.lore(listOf("scope", "tariff", "barter", "embargo", "clear").map { lang.msg("gui.guildpolicy.guide_$it") })
+        meta.lore(listOf(if (personal) "personal_scope" else "scope", "tariff", "barter", "embargo", "clear").map { lang.msg("gui.guildpolicy.guide_$it") })
     }
     return GuiItem(guide) { it.isCancelled = true }
 }

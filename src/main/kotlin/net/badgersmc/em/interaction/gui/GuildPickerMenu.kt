@@ -9,6 +9,7 @@ import com.github.stefvanschie.inventoryframework.pane.Pane
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import net.badgersmc.em.application.GuildTradePolicyService
+import net.badgersmc.em.domain.guild.PERSONAL_POLICY_PREFIX
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.interaction.Menu
 import net.badgersmc.nexus.i18n.LangService
@@ -59,7 +60,7 @@ class GuildPickerMenu(
             is GuildTradePolicyService.PolicyResult.Invalid ->
                 player.sendMessage(lang.msg("gui.guildpicker.invalid", "reason" to result.reason))
             GuildTradePolicyService.PolicyResult.Denied ->
-                player.sendMessage(lang.msg("gui.guildpolicy.denied"))
+                player.sendMessage(lang.msg(if (ownerGuildId.startsWith(PERSONAL_POLICY_PREFIX)) "gui.guildpolicy.personal_denied" else "gui.guildpolicy.denied"))
             GuildTradePolicyService.PolicyResult.Ok ->
                 GuildTradePolicyMenu(actor, ownerGuildId, policyService, guildProvider, lang).open(player)
         }
@@ -67,7 +68,7 @@ class GuildPickerMenu(
 
     private fun controls(player: Player, page: Int, hasNext: Boolean): StaticPane {
         val bar = StaticPane(9, 1)
-        bar.addItem(guildPolicyGuide(lang), 1, 0)
+        bar.addItem(guildPolicyGuide(lang, ownerGuildId.startsWith(PERSONAL_POLICY_PREFIX)), 1, 0)
         if (page > 0) bar.addItem(GuiItem(named(Material.ARROW, lang.msg("gui.common.prev"))) {
             it.isCancelled = true
             render(player, page - 1)

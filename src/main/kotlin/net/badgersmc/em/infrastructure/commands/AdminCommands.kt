@@ -27,6 +27,7 @@ import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.infrastructure.bedrock.PlayerNameResolver
 import net.badgersmc.nexus.i18n.LangService
 import net.badgersmc.em.application.GuildTradePolicyService
+import net.badgersmc.em.domain.guild.tradePolicyScope
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.interaction.gui.AuctionBrowserMenu
 import net.badgersmc.em.interaction.gui.GuildTradePolicyMenu
@@ -1072,6 +1073,21 @@ class AdminCommands(
     @Subcommand("guild policy")
     @Permission("enthusiamarket.guild.policy")
     fun guildPolicy(@Context sender: CommandSender) {
+        val player = sender as? Player ?: run { sender.sendMessage(lang.msg("command.players_only")); return }
+        val scope = stalls.all().firstOrNull {
+            it.owner.type == OwnerType.SOLO && it.owner.id == player.uniqueId.toString() &&
+                it.state in listOf(StallState.OWNED, StallState.GRACE)
+        }?.tradePolicyScope()
+        if (scope == null) {
+            guildWidePolicy(sender)
+        } else {
+            GuildTradePolicyMenu(player.uniqueId, scope, policyService, guildProvider, lang).open(player)
+        }
+    }
+
+    @Subcommand("guild policy guild")
+    @Permission("enthusiamarket.guild.policy")
+    fun guildWidePolicy(@Context sender: CommandSender) {
         val player = sender as? Player ?: run { sender.sendMessage(lang.msg("command.players_only")); return }
         val guild = guildProvider.guildOf(player.uniqueId) ?: run { player.sendMessage(lang.msg("guildpolicy.not_in_guild")); return }
         if (!guildProvider.hasShopPermission(player.uniqueId, guild.id, GuildProvider.GuildPermission.MANAGE_SHOPS)) {

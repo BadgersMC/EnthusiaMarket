@@ -148,9 +148,8 @@ permissions:
     default: op
     description: Use Bedrock forms
   enthusiamarket.guild.policy:
-    default: op
-    description: Open /em guild policy to manage guild tariffs/embargoes (MANAGE_SHOPS
-      still required in-guild)
+    default: true
+    description: Manage tariffs and embargoes for your personal stall or authorized guild
   enthusiamarket.player:
     default: true
     description: Player-facing commands

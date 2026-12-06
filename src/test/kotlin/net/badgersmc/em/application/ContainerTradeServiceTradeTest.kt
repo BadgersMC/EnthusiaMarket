@@ -190,16 +190,26 @@ class ContainerTradeServiceTradeTest {
     }
 
     @Test
-    fun `solo shop ignores policy (factor unaffected)`() {
-        val shop = testShop(costAmount = 100)
-        val stallRepo = mockk<StallRepository>(relaxed = true)
-        every { stallRepo.findById(StallId("stall_01")) } returns sampleStall()
+    fun `personal shop without a matching policy still charges its base price`() =
+        assertPersonalShopPrice(1.0, 100L)
 
-        val policyService = mockk<GuildTradePolicyService>(relaxed = true)
+    @Test
+    fun `personal shop applies matching tariff at settlement`() =
+        assertPersonalShopPrice(1.3, 130L)
+
+    private fun assertPersonalShopPrice(factor: Double, charged: Long) {
+        val shop = testShop(costAmount = 100)
+        val stall = sampleStall()
+        val stallRepo = mockk<StallRepository>(relaxed = true)
+        every { stallRepo.findById(stall.id) } returns stall
+
+        val policyService = mockk<GuildTradePolicyService>()
+        every { policyService.stanceFor("stall:${stall.id.value}:${stall.owner.id}", playerUuid, shop.direction) } returns
+            GuildTradePolicyService.TradeStance.Allowed(factor)
         val economy = mockk<EconomyProvider>(relaxed = true)
         every { economy.balance(playerUuid) } returns 500L
-        every { economy.withdraw(playerUuid, 100L) } returns true
-        every { economy.deposit(ownerUuid, 100L) } returns true
+        every { economy.withdraw(playerUuid, charged) } returns true
+        every { economy.deposit(ownerUuid, charged) } returns true
 
         val (_, playerInv) = mockOnlinePlayer()
         every { Bukkit.getPluginManager() } returns mockk(relaxed = true)
@@ -210,9 +220,8 @@ class ContainerTradeServiceTradeTest {
         val result = service.executeSell(shop, playerUuid)
 
         assertTrue(result is ContainerTradeResult.Success, "Expected Success but got $result")
-        verify { economy.withdraw(playerUuid, 100L) }
-        verify { economy.deposit(ownerUuid, 100L) }
-        io.mockk.verify(exactly = 0) { policyService.stanceFor(any(), any(), any()) }
+        verify { economy.withdraw(playerUuid, charged) }
+        verify { economy.deposit(ownerUuid, charged) }
     }
 
     @Test

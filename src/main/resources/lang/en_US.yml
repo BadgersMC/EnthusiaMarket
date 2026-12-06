@@ -355,6 +355,7 @@ gui:
   guildpolicy:
     guide_title: "<#FFCF1F>How guild trade works</#FFCF1F>"
     guide_scope: "<#FFF6E0>Rules apply to the selected guild at your guild's shops.</#FFF6E0>"
+    guide_personal_scope: "<#FFF6E0>Rules apply to the selected guild at your personal stall.</#FFF6E0>"
     guide_tariff: "<#FFCF1F>Tariff:</#FFCF1F> <#FFF6E0>Members pay more to buy and earn less when selling.</#FFF6E0>"
     guide_barter: "<#FFF6E0>Item-for-item prices stay the same under a tariff.</#FFF6E0>"
     guide_embargo: "<#FFD0C6>Embargo:</#FFD0C6> <#FFF6E0>Members cannot buy, sell or barter here.</#FFF6E0>"
@@ -363,6 +364,8 @@ gui:
     adjust: "<#FFCF1F>Left click:</#FFCF1F> +5 points | <#FFCF1F>Right click:</#FFCF1F> -5 (clears at 5%)"
     block_clear: "<#FFD0C6>Shift-left:</#FFD0C6> embargo | <#B6D7A8>Shift-right:</#B6D7A8> remove rule"
     title: "<#FFCF1F>Guild trade policies</#FFCF1F>"
+    personal_title: "<#FFCF1F>Personal stall trade policies</#FFCF1F>"
+    personal_denied: "<#FFD0C6>You no longer own this personal stall.</#FFD0C6>"
     add: "<#B6D7A8>+ Add a guild</#B6D7A8>"
     invalid: "<#FFD0C6><reason></#FFD0C6>"
     denied: "<#FFD0C6>You no longer have the MANAGE_SHOPS guild permission.</#FFD0C6>"

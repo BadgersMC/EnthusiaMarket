@@ -11,6 +11,7 @@ import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import net.badgersmc.em.application.GuildTradePolicyService
 import net.badgersmc.em.domain.guild.GuildTradePolicy
 import net.badgersmc.em.domain.guild.PolicyKind
+import net.badgersmc.em.domain.guild.PERSONAL_POLICY_PREFIX
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.nexus.i18n.LangService
 import net.badgersmc.em.interaction.Menu
@@ -34,6 +35,8 @@ class GuildTradePolicyMenu(
     private val lang: LangService,
 ) : Menu {
 
+    private val personal = ownerGuildId.startsWith(PERSONAL_POLICY_PREFIX)
+
     override fun open(player: Player) = render(player)
 
     private fun render(player: Player, requestedPage: Int = 0) {
@@ -41,7 +44,7 @@ class GuildTradePolicyMenu(
         val page = requestedPage.coerceIn(0, ((policies.size - 1) / PER_PAGE).coerceAtLeast(0))
         val visible = policies.drop(page * PER_PAGE).take(PER_PAGE)
         val rows = guildPolicyContentRows(visible.size)
-        val gui = ChestGui(rows + 1, ComponentHolder.of(lang.msg("gui.guildpolicy.title")))
+        val gui = ChestGui(rows + 1, ComponentHolder.of(lang.msg(if (personal) "gui.guildpolicy.personal_title" else "gui.guildpolicy.title")))
         val pane = OutlinePane(9, rows, Pane.Priority.LOWEST)
         visible.forEach { policy ->
             pane.addItem(GuiItem(icon(policy)) { ev ->
@@ -58,7 +61,7 @@ class GuildTradePolicyMenu(
 
     private fun controls(player: Player, page: Int, hasNext: Boolean): StaticPane {
         val bar = StaticPane(9, 1)
-        bar.addItem(guildPolicyGuide(lang), 1, 0)
+        bar.addItem(guildPolicyGuide(lang, personal), 1, 0)
         if (page > 0) bar.addItem(GuiItem(named(Material.ARROW, lang.msg("gui.common.prev"))) {
             it.isCancelled = true
             render(player, page - 1)
@@ -79,7 +82,7 @@ class GuildTradePolicyMenu(
             is GuildTradePolicyService.PolicyResult.Invalid ->
                 player.sendMessage(lang.msg("gui.guildpolicy.invalid", "reason" to result.reason))
             GuildTradePolicyService.PolicyResult.Denied ->
-                player.sendMessage(lang.msg("gui.guildpolicy.denied"))
+                player.sendMessage(lang.msg(if (personal) "gui.guildpolicy.personal_denied" else "gui.guildpolicy.denied"))
             GuildTradePolicyService.PolicyResult.Ok -> Unit
         }
         render(player)

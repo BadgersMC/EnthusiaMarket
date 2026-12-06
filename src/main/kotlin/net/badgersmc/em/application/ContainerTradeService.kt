@@ -5,6 +5,7 @@ import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.ports.WeeklyPlayerNames
 import net.badgersmc.em.domain.shop.Shop
 import net.badgersmc.em.domain.stall.OwnerType
+import net.badgersmc.em.domain.guild.tradePolicyScope
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.domain.stall.StallState
@@ -46,6 +47,7 @@ private data class TradeContext(
     val containerInv: Inventory,
     val ownerType: OwnerType,
     val stallOwnerId: UUID?,
+    val policyScope: String?,
 )
 
 /**
@@ -79,8 +81,8 @@ open class ContainerTradeService(
 
     fun priceFactor(shop: Shop, actor: UUID): Double {
         if (shop.direction == net.badgersmc.em.domain.shop.SignDirection.TRADE) return 1.0
-        val guild = resolveStall(shop)?.let(::resolveGuildUuid) ?: return 1.0
-        val stance = tradePolicy?.stanceFor(guild.toString(), actor, shop.direction)
+        val scope = resolveStall(shop)?.tradePolicyScope() ?: return 1.0
+        val stance = tradePolicy?.stanceFor(scope, actor, shop.direction)
         return (stance as? GuildTradePolicyService.TradeStance.Allowed)?.factor ?: 1.0
     }
 
@@ -115,7 +117,7 @@ open class ContainerTradeService(
         } catch (_: ArithmeticException) {
             return logFail(playerUuid, shop.id, "buy", "trade overflow")
         }
-        val (effectiveCost, policyFailure) = resolveEffectiveCost(shop, playerUuid, scaledCost, preconditions.ctx!!.guildId)
+        val (effectiveCost, policyFailure) = resolveEffectiveCost(shop, playerUuid, scaledCost, preconditions.ctx!!.policyScope)
         if (policyFailure != null) return policyFailure
         if (!canAffordShopCost(preconditions.ctx!!.guildId, shop.owner, effectiveCost)) {
             return guildPaymentFailure(preconditions.ctx!!.guildId, "Shop can't afford this")
@@ -141,7 +143,7 @@ open class ContainerTradeService(
             return BuyPreconditions(result = ContainerTradeResult.Failure("You don't have the items to sell"))
         val container = getContainer(shop)
             ?: return BuyPreconditions(result = ContainerTradeResult.Failure("Container missing"))
-        return BuyPreconditions(TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall)), sellStack)
+        return BuyPreconditions(TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall), stall.tradePolicyScope()), sellStack)
     }
 
     private fun executeBuyTransaction(
@@ -230,7 +232,7 @@ open class ContainerTradeService(
         // Player gives costItem, receives sellItem from the container.
         val preconditions = barterPreconditions(shop, playerUuid)
         if (preconditions.result != null) return logFail(playerUuid, shop.id, "trade", preconditions.result!!.reason)
-        val (_, policyFailure) = resolveEffectiveCost(shop, playerUuid, 0L, preconditions.ctx!!.guildId)
+        val (_, policyFailure) = resolveEffectiveCost(shop, playerUuid, 0L, preconditions.ctx!!.policyScope)
         if (policyFailure != null) return policyFailure
         return executeBarterTransaction(shop, preconditions.ctx!!, preconditions.sellStack!!, preconditions.costStack!!)
             .logFail(playerUuid, shop.id, "trade")
@@ -253,7 +255,7 @@ open class ContainerTradeService(
             ?: return SellPreconditions(result = ContainerTradeResult.Failure("Container missing"))
         if (!inventoryHasAtLeast(container.inventory, sellStack, shop.sellAmount))
             return SellPreconditions(result = ContainerTradeResult.Failure("Out of stock"))
-        return SellPreconditions(TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall)), sellStack)
+        return SellPreconditions(TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall), stall.tradePolicyScope()), sellStack)
     }
 
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
@@ -270,7 +272,7 @@ open class ContainerTradeService(
         } catch (_: ArithmeticException) {
             return ContainerTradeResult.Failure("Trade cost overflow")
         }
-        val (cost, policyFailure) = resolveEffectiveCost(shop, playerUuid, scaledCost, ctx.guildId)
+        val (cost, policyFailure) = resolveEffectiveCost(shop, playerUuid, scaledCost, ctx.policyScope)
         if (policyFailure != null) return policyFailure
 
         if (!inventoryCanFit(ctx.player.inventory, sellStack, scaledSell)) {
@@ -473,7 +475,7 @@ open class ContainerTradeService(
         val container = validateBarterStock(shop, player, stacks.first, stacks.second)
             ?: return BarterPreconditions(result = ContainerTradeResult.Failure("Out of stock"))
         return BarterPreconditions(
-            TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall)),
+            TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall), stall.tradePolicyScope()),
             stacks.first, stacks.second
         )
     }
@@ -670,8 +672,7 @@ open class ContainerTradeService(
     private fun checkGuildPolicy(
         shop: Shop, stall: net.badgersmc.em.domain.stall.Stall, playerUuid: UUID
     ): ContainerTradeResult.Failure? {
-        val guildId = resolveGuildUuid(stall)
-        val (_, policyFailure) = resolveEffectiveCost(shop, playerUuid, 0L, guildId)
+        val (_, policyFailure) = resolveEffectiveCost(shop, playerUuid, 0L, stall.tradePolicyScope())
         return policyFailure
     }
 
@@ -740,11 +741,11 @@ open class ContainerTradeService(
         shop: Shop,
         playerUuid: UUID,
         baseCost: Long,
-        guildId: UUID?,
+        scope: String?,
     ): Pair<Long, ContainerTradeResult.Failure?> {
-        val ownerGuildId = guildId?.toString() ?: return baseCost to null
         val policy = tradePolicy ?: return baseCost to null
-        return when (val stance = policy.stanceFor(ownerGuildId, playerUuid, shop.direction)) {
+        if (scope == null) return baseCost to null
+        return when (val stance = policy.stanceFor(scope, playerUuid, shop.direction)) {
             is GuildTradePolicyService.TradeStance.Embargoed ->
                 0L to ContainerTradeResult.Failure("Your guild is embargoed from trading here")
             is GuildTradePolicyService.TradeStance.Allowed -> {
