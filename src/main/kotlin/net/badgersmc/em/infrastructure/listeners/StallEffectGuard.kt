@@ -6,6 +6,7 @@ import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -78,19 +79,22 @@ class StallEffectGuard(
 
     private fun escapeDestination(player: Player, origin: Location): Location? {
         val world = origin.world ?: return null
-        val border = world.worldBorder
         // Prefer a walkway on the current level before trying stairs or another level.
-        for (dy in exitHeights) {
+        return exitHeights.firstNotNullOfOrNull { dy ->
             val y = origin.blockY + dy
-            if (y <= world.minHeight || y >= world.maxHeight - 1) continue
-            for ((dx, dz) in exitColumns) {
-                val x = origin.blockX + dx
-                val z = origin.blockZ + dz
-                if (!world.isChunkLoaded(x shr 4, z shr 4)) continue
-                val location = Location(world, x + 0.5, y.toDouble(), z + 0.5, origin.yaw, origin.pitch)
-                if (border.isInside(location) && safeLanding(location) &&
-                    permissions.allowed(player, location, StallCapability.ENTRY)) return location
-            }
+            if (y in (world.minHeight + 1) until (world.maxHeight - 1)) exitOnLevel(player, origin, world, y) else null
+        }
+    }
+
+    private fun exitOnLevel(player: Player, origin: Location, world: World, y: Int): Location? {
+        val border = world.worldBorder
+        for ((dx, dz) in exitColumns) {
+            val x = origin.blockX + dx
+            val z = origin.blockZ + dz
+            if (!world.isChunkLoaded(x shr 4, z shr 4)) continue
+            val location = Location(world, x + 0.5, y.toDouble(), z + 0.5, origin.yaw, origin.pitch)
+            if (border.isInside(location) && safeLanding(location) &&
+                permissions.allowed(player, location, StallCapability.ENTRY)) return location
         }
         return null
     }
