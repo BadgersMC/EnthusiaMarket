@@ -1353,6 +1353,7 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 
 - [x] Define which owners can convert and protect existing refundable rent.
 - [x] Add the confirmation command and preserve shops and tenancy through a guarded ownership change.
+- [x] Carry prepaid periods in both directions, record a 24-hour cooldown in the conversion transaction, and queue converted-stall sellback refunds to the original payers.
 - [ ] Verify player interaction on a running server after activation.
 
 

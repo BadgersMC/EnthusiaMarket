@@ -204,12 +204,14 @@ conversion:
   rejected: "<prefix><#FFD0C6><reason></#FFD0C6>"
 sellback:
   warn:
+    original_payers: "<prefix><#FFF6E0>Unused prepaid rent will be returned to the player or guild bank that paid for it.</#FFF6E0>"
     header: "<prefix><shadow:#000000:1><#FFCF1F>Sellback quote for</#FFCF1F> <#FFCF1F><stall></#FFCF1F><#FFCF1F>: refund <#FFCF1F><refund></#FFCF1F> (<periods> period(s) prepaid, current period excluded). Confirm within <seconds>s.</shadow>"
     wipe: "<shadow:#000000:1><#FFF6E0>This will delete <#FFCF1F><shops></#FFCF1F> shop(s) bound to the stall.</shadow>"
     belongings: "<shadow:#000000:1><#FFD0C6>Any items or chests inside the region will stay where they are — you are responsible for removing them BEFORE selling back. They are not refunded.</shadow>"
     remove_belongings: "<shadow:#000000:1><#FFD0C6>Remove your items and containers before selling back. Sellback may restore the stall when schematic restoration is enabled.</#FFD0C6></shadow>"
     confirm: "<shadow:#000000:1><#FFCF1F>Run /em sellback confirm <stall></#FFCF1F> <#FFF6E0>to proceed.</shadow>"
   success: "<prefix><shadow:#000000:1><#B6D7A8>Stall</#B6D7A8> <#FFCF1F><stall></#FFCF1F> <#B6D7A8>released. Refunded</#B6D7A8> <#FFCF1F><refund></#FFCF1F> <#B6D7A8>and wiped</#B6D7A8> <#FFCF1F><shops></#FFCF1F> <#B6D7A8>shop(s).</shadow>"
+  refund_queued: "<prefix><#B6D7A8><stall> released and <shops> shop(s) removed. Refunds totaling <refund> Raw Gold are queued for the original payers.</#B6D7A8>"
   stall_not_found: "<prefix><shadow:#000000:1><#FFD0C6>Stall not found:</#FFD0C6> <#FFCF1F><stall></#FFCF1F></shadow>"
   not_owned: "<prefix><shadow:#000000:1><#FFD0C6>Stall is not currently owned:</#FFD0C6> <#FFCF1F><stall></#FFCF1F></shadow>"
   not_authorised: "<prefix><shadow:#000000:1><#FFD0C6>You do not own or have authority over</#FFD0C6> <#FFCF1F><stall></shadow>"

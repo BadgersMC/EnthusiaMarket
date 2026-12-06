@@ -53,12 +53,16 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
         ds.connection.use { conn -> conn.inMarketTransaction { save(conn, stall) } }
     }
 
-    override fun convertOwnership(expected: Stall, target: OwnerRef): Boolean {
+    override fun conversionRecord(id: StallId): net.badgersmc.em.domain.stall.StallConversionRecord? =
+        ds.connection.use { StallConversionSql.find(it, id) }
+
+    override fun convertOwnership(expected: Stall, target: OwnerRef, at: Instant): Boolean {
         require(expected.state == StallState.OWNED && expected.owner.type != OwnerType.NONE)
         require(target.type != OwnerType.NONE && target.type != expected.owner.type)
         return ds.connection.use { conn ->
             conn.inMarketTransaction {
-                if (!convertStallRow(conn, expected, target)) return@inMarketTransaction false
+                if (!convertStallRow(conn, expected, target, at)) return@inMarketTransaction false
+                StallConversionSql.record(conn, expected, at)
                 convertShopAccess(conn, expected.id, target)
                 pruneAccess(conn, expected.copy(owner = target, members = emptySet()))
                 true
@@ -66,7 +70,7 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
         }
     }
 
-    private fun convertStallRow(conn: Connection, expected: Stall, target: OwnerRef): Boolean =
+    private fun convertStallRow(conn: Connection, expected: Stall, target: OwnerRef, at: Instant): Boolean =
         conn.prepareStatement(
             """UPDATE stalls SET owner_type = ?, owner_id = ?, members = '',
                      moderation_revision = moderation_revision + 1
@@ -78,7 +82,8 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
                  AND NOT EXISTS (SELECT 1 FROM sell_offers WHERE stall_id = ?)
                  AND (? = 'SOLO' OR NOT EXISTS (
                      SELECT 1 FROM shop_items WHERE stall_id = ? AND admin_shop = 0 AND direction = 'TRADE'
-                 ))""",
+                 ))
+                 AND NOT EXISTS (SELECT 1 FROM stall_conversions WHERE stall_id = ? AND available_at > ?)""",
         ).use { ps ->
             ps.setString(1, target.type.name)
             ps.setString(2, target.id)
@@ -94,6 +99,8 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
             for (index in 12..14) ps.setString(index, expected.id.value)
             ps.setString(15, target.type.name)
             ps.setString(16, expected.id.value)
+            ps.setString(17, expected.id.value)
+            ps.setLong(18, at.toEpochMilli())
             ps.executeUpdate() == 1
         }
 
@@ -108,6 +115,21 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
             ps.executeUpdate()
         }
     }
+
+    override fun sellbackWithRefunds(previous: Stall, refunds: Map<OwnerRef, Long>): Boolean =
+        ds.connection.use { conn ->
+            conn.inMarketTransaction {
+                if (!StallConversionSql.claimSellback(conn, previous)) return@inMarketTransaction false
+                save(conn, previous.copy(
+                    state = StallState.UNOWNED, owner = OwnerRef.unowned(), ownerSince = null, winningBid = 0,
+                    members = emptySet(), nextRentAt = null, moderationRevision = previous.moderationRevision + 1,
+                ))
+                refunds.forEach { (payer, amount) ->
+                    conn.queueMarketPayment(java.util.UUID.randomUUID().toString(), previous.id.value, "RENT_REFUND", payer, amount)
+                }
+                true
+            }
+        }
 
     override fun savePendingSellback(stall: Stall) {
         require(stall.state == StallState.UNOWNED)
@@ -153,12 +175,15 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
         }
     }
 
-    override fun futureRentPayments(stall: Stall, now: Instant): List<Long> {
+    override fun futureRentPayments(stall: Stall, now: Instant): List<Long> =
+        futureRentReceipts(stall, now).map { it.amount }
+
+    override fun futureRentReceipts(stall: Stall, now: Instant): List<RentPayment> {
         val since = stall.ownerSince ?: return emptyList()
         val nextRentAt = stall.nextRentAt ?: return emptyList()
         return ds.connection.use { conn ->
             conn.prepareStatement(
-                """SELECT amount FROM rent_ledger
+                """SELECT amount, payer_type, payer_id, charged_at, covered_from FROM rent_ledger
                    WHERE stall_id = ? AND paid = 1 AND amount > 0
                      AND charged_at >= ? AND charged_at <= ?
                      AND covered_from > ? AND covered_until > covered_from AND covered_until <= ?
@@ -169,7 +194,13 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
                 ps.setLong(3, now.toEpochMilli())
                 ps.setLong(4, now.toEpochMilli())
                 ps.setLong(5, nextRentAt.toEpochMilli())
-                ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getLong("amount")) } }
+                ps.executeQuery().use { rs -> buildList {
+                    while (rs.next()) add(RentPayment(
+                        OwnerRef(OwnerType.valueOf(rs.getString("payer_type")), rs.getString("payer_id")),
+                        rs.getLong("amount"), Instant.ofEpochMilli(rs.getLong("charged_at")),
+                        Instant.ofEpochMilli(rs.getLong("covered_from")),
+                    ))
+                } }
             }
         }
     }

@@ -52,7 +52,7 @@ class JdbcMarketModerationMariaDbTest {
         })
         createV27UpgradeBaseline()
         val applied = MigrationRunner(dataSource, "migrations", javaClass.classLoader).runAll()
-        assertEquals((28..41).toList(), applied.map { it.version })
+        assertEquals((28..42).toList(), applied.map { it.version })
         createStallAndShop()
     }
 

@@ -28,7 +28,9 @@ code{overflow-wrap:anywhere}
     <button type="button" data-direction="personal" aria-pressed="false">Guild to personal</button>
   </div>
   <div class="actions" aria-label="Choose a validation outcome">
-    <button type="button" id="prepaid" aria-pressed="false">Refundable rent</button>
+    <button type="button" id="prepaid" aria-pressed="false">Prepaid rent</button>
+    <button type="button" id="cooldown" aria-pressed="false">Conversion cooldown</button>
+    <button type="button" id="sellback" aria-pressed="false">Sellback after conversion</button>
     <button type="button" id="member" aria-pressed="false">Guild member without leader access</button>
   </div>
   <section id="chat" aria-label="Simulated Minecraft chat">
@@ -41,6 +43,8 @@ code{overflow-wrap:anywhere}
 <script>
 const directions = [...document.querySelectorAll('[data-direction]')];
 const prepaid = document.querySelector('#prepaid');
+const cooldown = document.querySelector('#cooldown');
+const sellback = document.querySelector('#sellback');
 const member = document.querySelector('#member');
 const message = document.querySelector('#message');
 const confirm = document.querySelector('#confirm');
@@ -51,19 +55,29 @@ const owner = () => direction === 'guild' ? 'Example Guild' : 'Alex';
 function render() {
   directions.forEach(button => button.setAttribute('aria-pressed', button.dataset.direction === direction));
   prepaid.setAttribute('aria-pressed', scenario === 'prepaid');
+  cooldown.setAttribute('aria-pressed', scenario === 'cooldown');
+  sellback.setAttribute('aria-pressed', scenario === 'sellback');
   member.setAttribute('aria-pressed', scenario === 'member');
   status.textContent = '';
-  status.className = scenario === 'ready' ? '' : 'denied';
-  message.textContent = scenario === 'ready'
+  const canConvert = scenario === 'ready' || scenario === 'prepaid';
+  status.className = scenario === 'cooldown' || scenario === 'member' ? 'denied' : '';
+  message.textContent = canConvert
     ? '[Market] Transfer stall4 to ' + owner() + ' for free. Your shops, stock, and paid rent stay. Stall and shop access will follow the new owner.'
     : '';
   if (scenario === 'prepaid') {
-    status.textContent = '[Market] This stall still has refundable prepaid rent. Convert it once only the current rent period remains.';
+    status.textContent = 'Example: the three prepaid days stay on stall4. Future renewals are paid by ' + (direction === 'guild' ? 'the guild bank.' : 'Alex.');
+  }
+  if (scenario === 'cooldown') {
+    status.textContent = '[Market] This stall can convert again at Dec 7, 2026 at 5:00 PM UTC.';
+  }
+  if (scenario === 'sellback') {
+    message.textContent = '[Market] Unused prepaid rent will be returned to the player or guild bank that paid for it.';
+    status.textContent = '[Market] stall4 released and 1 shop(s) removed. Refunds totaling 150 Raw Gold are queued for the original payers.';
   }
   if (scenario === 'member') {
     status.textContent = "[Market] Only the personal owner with guild shop permissions, or the owning guild's leader, can convert this stall.";
   }
-  confirm.hidden = scenario !== 'ready';
+  confirm.hidden = !canConvert;
 }
 directions.forEach(button => button.addEventListener('click', () => {
   direction = button.dataset.direction;
@@ -72,6 +86,14 @@ directions.forEach(button => button.addEventListener('click', () => {
 }));
 prepaid.addEventListener('click', () => {
   scenario = scenario === 'prepaid' ? 'ready' : 'prepaid';
+  render();
+});
+cooldown.addEventListener('click', () => {
+  scenario = scenario === 'cooldown' ? 'ready' : 'cooldown';
+  render();
+});
+sellback.addEventListener('click', () => {
+  scenario = scenario === 'sellback' ? 'ready' : 'sellback';
   render();
 });
 member.addEventListener('click', () => {

@@ -873,9 +873,9 @@ class AuctionLifecycleService(
             val paid = if (recipient.type == OwnerType.GUILD) guildProvider?.bankDeposit(recipient.id, payment.amount) == true
                 else economy.deposit(UUID.fromString(recipient.id), payment.amount)
             auctionRepository.finishPayment(payment.id, paid, clock.millis() + 60_000)
-            if (!paid) logger.warning("Auction payment ${payment.id} declined; retained for retry")
+            if (!paid) logger.warning("Market payment ${payment.id} (${payment.purpose}) declined; retained for retry")
         } catch (failure: Exception) {
-            logger.log(Level.SEVERE, "Check auction payment ${payment.id} against the provider before reconciling an in-flight transfer", failure)
+            logger.log(Level.SEVERE, "Check Market payment ${payment.id} (${payment.purpose}) against the provider before reconciling an in-flight transfer", failure)
         }
     }
 

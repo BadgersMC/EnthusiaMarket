@@ -794,6 +794,7 @@ class AdminCommands(
                     "shops" to r.quote.shopCount,
                     "seconds" to sellbackConfirmWindow.seconds,
                 ))
+                if (r.quote.refundsOriginalPayers) sender.sendMessage(lang.msg("sellback.warn.original_payers"))
                 sender.sendMessage(lang.msg("sellback.warn.wipe", "shops" to r.quote.shopCount))
                 sender.sendMessage(lang.msg("sellback.warn.remove_belongings"))
                 sender.sendMessage(lang.msg("sellback.warn.confirm", "stall" to stall))
@@ -820,7 +821,7 @@ class AdminCommands(
 
         val msg = when (val r = sellback.execute(StallId(stall), sender.uniqueId)) {
             is StallSellbackService.ExecuteResult.Sold -> lang.msg(
-                "sellback.success",
+                if (r.refundQueued) "sellback.refund_queued" else "sellback.success",
                 "stall" to stall,
                 "refund" to r.refund,
                 "shops" to r.shopsWiped,

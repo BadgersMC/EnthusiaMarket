@@ -103,18 +103,30 @@ class StallRepositorySqlTest {
         val shop = shops.upsert(conversionShop(held, formerDelegate))
         val admin = shops.upsert(conversionShop(held, formerDelegate).copy(signX = 3, adminShop = true))
 
-        assertTrue(repo.convertOwnership(held, guild))
+        assertTrue(repo.convertOwnership(held, guild, since))
         val converted = assertNotNull(repo.findById(held.id))
         assertEquals(held.copy(owner = guild, members = emptySet(), moderationRevision = 1), converted)
         assertEquals(shop.copy(trusted = emptySet()), shops.findById(shop.id))
 
-        assertFalse(repo.convertOwnership(held, guild))
-        assertTrue(repo.convertOwnership(converted, OwnerRef.solo(recipient)))
+        assertFalse(repo.convertOwnership(held, guild, since))
+        assertFalse(repo.convertOwnership(converted, OwnerRef.solo(recipient), since.plusSeconds(86_399)))
+        assertTrue(repo.convertOwnership(converted, OwnerRef.solo(recipient), since.plusSeconds(86_400)))
         assertEquals(held.copy(owner = OwnerRef.solo(recipient), members = emptySet(), moderationRevision = 2),
             repo.findById(held.id))
         assertEquals(shop.copy(owner = recipient, trusted = emptySet()), shops.findById(shop.id))
         assertEquals(admin, shops.findById(admin.id))
         assertEquals(listOf(7L), repo.futureRentPayments(assertNotNull(repo.findById(held.id)), since.plusSeconds(5)))
+        assertEquals(held.owner, repo.conversionRecord(held.id)?.originalOwner)
+
+        val final = assertNotNull(repo.findById(held.id))
+        val refunds = mapOf(held.owner to 50L, guild to 100L)
+        assertFalse(repo.sellbackWithRefunds(converted, refunds))
+        assertTrue(repo.sellbackWithRefunds(final, refunds))
+        assertFalse(repo.sellbackWithRefunds(final, refunds))
+        assertEquals(StallState.UNOWNED, repo.findById(held.id)?.state)
+        val pending = AuctionPaymentSql(ds).pendingPayments(since.toEpochMilli())
+        assertEquals(refunds, pending.associate { it.recipient to it.amount })
+        assertTrue(pending.all { it.purpose == "RENT_REFUND" })
     }
 
     @Test fun `unsupported barter leaves both stall and shop untouched`() {

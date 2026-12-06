@@ -66,6 +66,29 @@ class GuildSellbackTest {
         verify(exactly = 0) { ip.releaseStallByOwnerId(any()) }
     }
 
+    @Test fun `converted stall queues refunds to the recorded player and guild payers`() {
+        val guild = stall.owner
+        val personal = OwnerRef.solo(actor)
+        val now = Instant.now()
+        val converted = stall.copy(owner = personal, nextRentAt = now.plusSeconds(3 * 86_400 - 60))
+        every { stalls.findById(stall.id) } returns converted
+        every { stalls.conversionRecord(stall.id) } returns StallConversionRecord(now, stall.ownerSince, guild)
+        every { stalls.futureRentReceipts(converted, any()) } returns listOf(
+            RentPayment(personal, 120, now.minusSeconds(60), now.plusSeconds(2 * 86_400 - 60)),
+            RentPayment(guild, 50, now.minusSeconds(90), now.plusSeconds(86_400 - 60)),
+        )
+        val refunds = mapOf(personal to 120L, guild to 50L)
+        every { stalls.sellbackWithRefunds(converted, refunds) } returns true
+        val quote = assertIs<StallSellbackService.QuoteResult.Ok>(service.quote(stall.id, actor)).quote
+        assertTrue(quote.refundsOriginalPayers)
+        assertEquals(170L, quote.refund)
+        val sold = assertIs<StallSellbackService.ExecuteResult.Sold>(service.execute(stall.id, actor))
+        assertTrue(sold.refundQueued)
+        verify(exactly = 1) { stalls.sellbackWithRefunds(converted, refunds) }
+        verify(exactly = 0) { economy.deposit(any(), any()) }
+        verify(exactly = 0) { guilds.bankDeposit(any(), any()) }
+    }
+
     @Test fun `guild membership alone cannot sell back stall`() {
         every { guilds.hasShopPermission(actor, guildId, any()) } returns false
         assertIs<StallSellbackService.QuoteResult.NotAuthorised>(service.quote(stall.id, actor))

@@ -197,17 +197,7 @@ class AuctionRepositorySql(private val ds: DataSource) : AuctionRepository, Auct
                 }
                 if (payment != null) {
                     require(payment.auctionId == next.id && payment.amount > 0)
-                    conn.prepareStatement("""INSERT INTO auction_payments
-                        (id,auction_id,purpose,payer_type,recipient,amount,status,next_attempt)
-                        VALUES (?,?,?,?,?,?,'PENDING',0)""").use { ps ->
-                        ps.setString(1, payment.id)
-                        ps.setString(2, payment.auctionId.value)
-                        ps.setString(3, payment.purpose)
-                        ps.setString(4, payment.recipient.type.name)
-                        ps.setString(5, payment.recipient.id)
-                        ps.setLong(6, payment.amount)
-                        ps.executeUpdate()
-                    }
+                    conn.queueMarketPayment(payment.id, payment.auctionId.value, payment.purpose, payment.recipient, payment.amount)
                 }
             }
         }

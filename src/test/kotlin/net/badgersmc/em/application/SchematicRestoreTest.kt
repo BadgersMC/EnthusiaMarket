@@ -107,6 +107,7 @@ class SchematicRestoreTest {
     ): StallSellbackService {
         val stalls = mockk<StallRepository>(relaxUnitFun = true)
         every { stalls.findById(StallId("stall_01")) } returns ownedStall
+        every { stalls.conversionRecord(ownedStall.id) } returns null
         val shops = mockk<ShopRepository>(relaxed = true)
         every { shops.findByStall(any()) } returns emptyList()
         val economy = mockk<EconomyProvider>()

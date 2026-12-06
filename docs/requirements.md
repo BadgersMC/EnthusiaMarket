@@ -949,7 +949,7 @@ IF a player holds a personal stall tenancy THE SYSTEM SHALL reject a guild-funde
 
 ## REQ-430 - Stall ownership conversion
 
-WHEN the personal owner with guild shop management permission confirms a conversion THE SYSTEM SHALL transfer the stall to their own guild. WHEN the owning guild's leader confirms a conversion THE SYSTEM SHALL transfer it to that leader personally. THE SYSTEM SHALL preserve shop identity, stock, prices, paid-through time and rent rate, update stall and shop authority together, and enforce destination limits and existing moderation. IF the stall has an open sale, unsettled auction, refundable future rent, or a barter shop incompatible with the destination THE SYSTEM SHALL reject the conversion without changing ownership.
+WHEN the personal owner with guild shop management permission confirms a conversion THE SYSTEM SHALL transfer the stall to their own guild. WHEN the owning guild's leader confirms a conversion THE SYSTEM SHALL transfer it to that leader personally. THE SYSTEM SHALL preserve shop identity, stock, prices, paid-through time and rent rate, update stall and shop authority together, and enforce destination limits and existing moderation. IF the stall has an open sale, unsettled auction, an incompatible barter shop or a successful conversion in the last 24 hours THE SYSTEM SHALL reject the conversion without changing ownership. WHEN a converted tenancy is sold back THE SYSTEM SHALL queue refunds for unused paid periods to the recorded payers as part of the same operation that releases the stall. For periods predating dated receipts, use the existing rent estimate and the pre-conversion owner.
 
 
 ## REQ-432 - Editable stall floors

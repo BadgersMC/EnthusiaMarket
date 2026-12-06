@@ -16,6 +16,7 @@ import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.domain.stall.StallState
+import net.badgersmc.em.interaction.MarketTime
 import net.badgersmc.nexus.annotations.Service
 import java.time.Instant
 import java.util.UUID
@@ -31,7 +32,6 @@ class StallConversionService(
     private val guilds: GuildProvider,
     private val limits: LimitResolutionService,
     private val ownership: StallOwnershipCounter,
-    private val sellback: StallSellbackService,
     private val offers: SellOfferRepository,
     private val auctions: AuctionRepository,
     private val ipLimiter: IpLimiter,
@@ -104,9 +104,8 @@ class StallConversionService(
         if (offers.findByStall(id) != null || auctions.hasUnsettledAuction(id)) {
             return Result.Rejected("Resolve this stall's sale offer or auction before converting it.")
         }
-        val (refund, refundablePeriods) = sellback.computeRefund(stall)
-        if (refund > 0 || refundablePeriods > 0) {
-            return Result.Rejected("This stall still has refundable prepaid rent. Convert it once only the current rent period remains.")
+        stalls.conversionRecord(id)?.availableAt?.takeIf { Instant.now().isBefore(it) }?.let { availableAt ->
+            return Result.Rejected("This stall can convert again at ${MarketTime.dateTime(availableAt)}.")
         }
         if (target.type == OwnerType.GUILD &&
             shops.findByStall(id.value).any { !it.adminShop && it.direction == SignDirection.TRADE }
