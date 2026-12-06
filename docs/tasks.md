@@ -1343,6 +1343,12 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [ ] Verify creation and shop access in a Minecraft client after activation.
 
 
+## Guild bidding by personal stall owners (REQ-433)
+
+- [x] Enforce the rule before guild escrow and at settlement.
+- [x] Cover personal bidding, an eligible teammate, an on-sale tenancy and refund after a change in ownership.
+- [ ] Verify rejection and allowed teammate bids in game after activation.
+
 ## Stall ownership conversion (REQ-430)
 
 - [x] Define which owners can convert and protect existing refundable rent.

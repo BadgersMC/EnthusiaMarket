@@ -172,4 +172,40 @@ class GuildAuctionTest {
         assertEquals("Your guild already owns its stall limit (2)", assertIs<AuctionResult.Failure>(result).reason)
         verify(exactly = 0) { guilds.bankWithdraw(any(), any()) }
     }
+
+    @Test fun `personal stall owner may bid personally but a permitted teammate must place the guild bid`() {
+        every { stalls.all() } returns listOf(stall, personalStall(StallState.OWNED))
+        val request = AuctionLifecycleService.BidRequest(actor, 100, "owner-ip", guildId)
+        assertContains(assertIs<AuctionResult.Failure>(service.placeBid(auction.id, request)).reason, "personal stall")
+        verify(exactly = 0) { guilds.bankWithdraw(any(), any()) }
+
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, actor, 100, "owner-ip"))
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, request.copy(actor = secondActor, amount = 120, ip = "teammate-ip")))
+        verify { economy.withdraw(actor, 100) }
+        verify { guilds.bankWithdraw(guildId, 120) }
+    }
+
+    @Test fun `seller-owned auction still counts as a personal stall for guild bids`() {
+        every { stalls.all() } returns listOf(stall, personalStall(StallState.AUCTIONING))
+        val request = AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId)
+        assertIs<AuctionResult.Failure>(service.placeBid(auction.id, request))
+        verify(exactly = 0) { guilds.bankWithdraw(any(), any()) }
+    }
+
+    @Test fun `refunds a guild bid at settlement when its bidder acquired a personal stall`() {
+        val request = AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId)
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, request))
+        every { stalls.all() } returns listOf(stall, personalStall(StallState.GRACE))
+
+        service.settleExpired()
+        service.settleExpired()
+
+        assertEquals(AuctionState.CLOSED, auction.state)
+        verify(exactly = 1) { guilds.bankDeposit(guildId, 100) }
+        verify(exactly = 0) { stalls.save(match { it.owner.type == OwnerType.GUILD }) }
+    }
+
+    private fun personalStall(state: StallState): Stall = stall.copy(
+        id = StallId("personal"), regionId = "personal", state = state, owner = OwnerRef.solo(actor),
+    )
 }

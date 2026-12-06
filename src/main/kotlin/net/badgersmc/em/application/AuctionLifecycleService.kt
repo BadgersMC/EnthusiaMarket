@@ -386,7 +386,7 @@ class AuctionLifecycleService(
     }
 
     private fun placeBidWithPermit(auctionId: AuctionId, request: BidRequest): AuctionResult {
-        guildCapRejection(request)?.let { return it }
+        guildBidderRejection(request)?.let { return it }
         val auction = findAuction(auctionId) ?: return AuctionResult.NotFound
         if (mutationGate.isStallLocked(auction.stallId.value)) return AuctionResult.Failure("This stall is temporarily unavailable")
         if (auction.state != AuctionState.OPEN) return AuctionResult.Failure("Auction is not open")
@@ -400,8 +400,11 @@ class AuctionLifecycleService(
         return applyReservedBid(auction, request, reservation)
     }
 
-    private fun guildCapRejection(request: BidRequest): AuctionResult.Failure? {
+    private fun guildBidderRejection(request: BidRequest): AuctionResult.Failure? {
         val guildId = request.guildId ?: return null
+        if (ownership.hasPersonalStall(request.actor)) {
+            return AuctionResult.Failure("You already own a personal stall. Ask another eligible guild member to place the guild bid.")
+        }
         val decision = guildClaimDecision(request.actor, guildId)
         return (decision as? LimitResolutionService.ClaimDecision.Rejected)?.let {
             AuctionResult.Failure("Your guild already owns its stall limit (${it.cap})")
@@ -783,6 +786,7 @@ class AuctionLifecycleService(
 
     private fun guildWinnerEligible(auction: Auction, bid: Bid): Boolean {
         val guild = bid.guildId ?: return true
+        if (ownership.hasPersonalStall(bid.bidder)) return false
         return mayManageGuild(bid.bidder, guild) && !guildAlreadyWonOpeningRound(auction, guild)
     }
 

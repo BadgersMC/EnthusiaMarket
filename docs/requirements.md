@@ -943,6 +943,10 @@ WHEN a staff batch opens one or more auctions THE SYSTEM SHALL broadcast one mes
 WHEN a player creates a shop by filling in a wall sign or using the shop setup menu inside a subdivided stall THE SYSTEM SHALL resolve the applicable air region to its registered stall before applying the existing creation checks. THE SYSTEM SHALL require the sign and container to resolve to the same stall in both creation paths, including menu confirmation.
 
 
+## REQ-433 - Guild bidding by personal stall owners
+
+IF a player holds a personal stall tenancy THE SYSTEM SHALL reject a guild-funded bid by that player before moving funds. IF the nominated bidder gains a personal tenancy before settlement THE SYSTEM SHALL use the existing close-and-refund path for that guild bid. Other eligible guild members SHALL be able to bid under existing guild limits and permissions. Personal bids retain their existing rules.
+
 ## REQ-430 - Stall ownership conversion
 
 WHEN the personal owner with guild shop management permission confirms a conversion THE SYSTEM SHALL transfer the stall to their own guild. WHEN the owning guild's leader confirms a conversion THE SYSTEM SHALL transfer it to that leader personally. THE SYSTEM SHALL preserve shop identity, stock, prices, paid-through time and rent rate, update stall and shop authority together, and enforce destination limits and existing moderation. IF the stall has an open sale, unsettled auction, refundable future rent, or a barter shop incompatible with the destination THE SYSTEM SHALL reject the conversion without changing ownership.
