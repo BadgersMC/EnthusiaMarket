@@ -257,3 +257,9 @@ The focused regression returned UUIDs for both eligible guilds before the change
 Local Gradle test and shadowJar passed on Java 25 with the pinned LumaGuilds 3.0.39 companion. Results were 1320 tests, 0 failures, 0 errors and 16 skipped. The mobile browser simulation exercises typing, selecting a quoted name and the empty state. Project-local EARS and state helpers were absent. Minecraft client verification remains pending.
 
 PR #68's hosted MariaDB upgrade run applied migration 42, while the version assertion in the moderation fixture still ended at 41. The fixture now expects every migration from 28 through 42. The MariaDB tests and migration checks remain enabled.
+
+## Outbound sales delivery
+
+The Cloudflare receiver tests reproduced the missing route before implementation. The sender uses the existing durable archive with Cloudflare's durable checkpoint, so a failed or ambiguous response never advances a local cursor. The pull path retains the same bounded public projection. The outbound path opens no listener and uses HTTPS with redirects disabled. The paired website PR validates signatures and checks generation, revision and expected checkpoint in the same transaction as the sale writes.
+
+For an authorized rollout, configure a dedicated signing key file and an HTTPS `push-url` ending in `/api/community/sales-ingest`. Retain the external generation file, enable archive capture, and verify the currency before startup. Keep the pull poller disabled for this producer. Reconcile any existing pull checkpoint or archive before activating the push generation. The receiver refuses stale generations and foreign checkpoints. Local tests do not establish native server or production acceptance. No project-local EARS validator or SPEAR state helper was available.

@@ -1,6 +1,7 @@
 package net.badgersmc.em.infrastructure.website
 
 import java.io.File
+import java.net.URI
 import java.time.Instant
 import javax.sql.DataSource
 import net.badgersmc.em.config.EnthusiaMarketConfig
@@ -9,13 +10,15 @@ import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 
 internal class WebsiteSalesBootstrap(private val plugin: JavaPlugin, private val historyDrained: () -> Boolean) {
-    fun start(ds: DataSource, config: EnthusiaMarketConfig): WebsiteSalesHttpServer? {
+    fun start(ds: DataSource, config: EnthusiaMarketConfig): AutoCloseable? {
         try {
             val file = File(plugin.dataFolder, "website-sales.yml")
             if (!file.exists()) plugin.saveResource("website-sales.yml", false)
             val settings = YamlConfiguration.loadConfiguration(file)
             if (!settings.getBoolean("enabled", false)) return null
             require(salesCurrencyVerified())
+            val destination = settings.getString("push-url").orEmpty()
+            if (destination.isNotBlank()) return startPush(ds, config, settings, URI.create(destination))
             val server = websiteServer(ds, config, settings)
             try { server.start(); return server } catch (failure: Exception) { server.close(); throw failure }
         } catch (_: Exception) { plugin.logger.warning("Website sales feed disabled: invalid configuration or unavailable listener"); return null }
@@ -39,6 +42,31 @@ internal class WebsiteSalesBootstrap(private val plugin: JavaPlugin, private val
                 }
             },
         )
+    }
+
+    private fun startPush(ds: DataSource, config: EnthusiaMarketConfig, settings: YamlConfiguration, uri: URI): WebsiteSalesPush {
+        require(config.shop.archiveCaptureEnabled) { "Sales archive capture must be enabled for push" }
+        val generation = salesGeneration(settings)
+        val configuredGeneration = generation.read()
+        val archive = WebsiteSalesArchiveSql(ds)
+        val pages = WebsiteSalesPages(generation::read, archive) {
+            coverageWindow(config, settings, archive) {
+                settings.getString("award-generation") == configuredGeneration.toString() &&
+                    generation.read() == configuredGeneration
+            }
+        }
+        val name = settings.getString("push-secret-file").orEmpty()
+        require(name.matches(Regex("[A-Za-z0-9_.-]+")) && name !in setOf(".", ".."))
+        val secret = File(plugin.dataFolder, name).inputStream().use { it.readNBytes(8193) }
+        require(secret.size <= 8192)
+        val publisher = WebsiteSalesPush(uri, secret.toString(Charsets.UTF_8).trim(), generation::read, pages)
+        try {
+            publisher.start(plugin.logger)
+            return publisher
+        } catch (failure: Exception) {
+            publisher.close()
+            throw failure
+        }
     }
 
     private fun websiteToken(settings: YamlConfiguration): String {

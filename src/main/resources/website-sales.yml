@@ -17,3 +17,8 @@ generation-file: ""
 award-capture-from: ""
 # Pin to the verified external generation for the capture boundary above.
 award-generation: ""
+
+# Set both to use outbound HTTPS instead of opening the sales listener.
+# The signing secret is dedicated to the Cloudflare v2 sales receiver.
+push-url: ""
+push-secret-file: ""

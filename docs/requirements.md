@@ -959,3 +959,7 @@ WHEN staff use `/em region editfloor <stallId>` and confirm the preview THE SYST
 ## REQ-429 - Guild-name bidding suggestions
 
 WHEN a player completes the guild argument of /em bidguild THE SYSTEM SHALL suggest the names of eligible guilds and quote names that need it. Explicit guild IDs and the existing single-eligible-guild default SHALL remain accepted.
+
+### Outbound Market sales delivery
+
+When the outbound sales destination and its dedicated signing key are configured, Market shall send bounded HTTPS pages from the public sales archive. While the receiver generation differs from the producer generation, Market shall send no sale page. After an unsuccessful or ambiguous delivery, Market shall start the next attempt by reading the receiver's committed cursor for the same generation.

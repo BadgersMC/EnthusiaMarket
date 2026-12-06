@@ -1370,3 +1370,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Complete names using the command's own argument grammar and retain ID and omitted-guild input.
 - [x] Verify suggestion replacement, argument parsing, and the existing bid command flow in automated tests.
 - [ ] Verify the suggestions in a Minecraft client after activation.
+
+## Outbound sales delivery
+
+- [x] Share the existing v2 public projection between the HTTPS publisher and loopback reader.
+- [x] Use signed checkpoint discovery and page requests with a dedicated key.
+- [x] Verify stale generation rejection and resume after a committed page loses its response.
+- [ ] Configure and verify the reviewed paired release on an authorized server.

@@ -2,8 +2,6 @@ package net.badgersmc.em.infrastructure.website
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import net.badgersmc.em.domain.shop.WebsitePublicSale
-import net.badgersmc.em.domain.shop.WebsitePublicSalePage
 import net.badgersmc.em.domain.shop.WebsitePublicSaleReader
 import net.badgersmc.em.websync.WebsiteSyncJson
 import java.net.InetSocketAddress
@@ -26,6 +24,7 @@ internal class WebsiteSalesHttpServer(private val port: Int, private val token: 
     private val executor = ThreadPoolExecutor(1, 2, 30, TimeUnit.SECONDS, ArrayBlockingQueue(16),
         { task -> Thread(task, "EnthusiaMarket-SalesRead").apply { isDaemon = true } }, ThreadPoolExecutor.AbortPolicy())
     private var server: HttpServer? = null
+    private val pages = WebsiteSalesPages(generation, reader, coverage)
 
     fun start(): Int {
         require(port in 0..65535)
@@ -85,45 +84,11 @@ internal class WebsiteSalesHttpServer(private val port: Int, private val token: 
         return salePage(after, before)
     }
 
-    private fun salePage(after: Long, before: UUID): Reply {
-        val window = runCatching { coverage() }.getOrNull()
-        val page = reader.readAfter(after)
-        validatePage(page, after)
-        val items = page.items.map(::salePayload)
-        if (generation() != before) return errorReply(409, "generation_changed")
-        return Reply(200, mapOf("protocol" to 2, "generation" to before.toString(), "items" to items, "complete" to false,
-            "nextCursor" to page.nextCursor?.toString(), "checkpointCursor" to page.checkpointCursor.toString(),
-            "awardCoverage" to verifiedWindow(page, window)))
-    }
+    private fun salePage(after: Long, before: UUID): Reply =
+        pages.read(after, before)?.let { Reply(200, it) } ?: errorReply(409, "generation_changed")
 
     private fun stableReply(before: UUID, payload: Map<String, Any?>): Reply =
         if (generation() == before) Reply(200, payload) else errorReply(409, "generation_changed")
-
-    private fun verifiedWindow(page: WebsitePublicSalePage, window: Pair<Instant, Instant>?): Map<String, String>? {
-        if (window == null || page.nextCursor != null) return null
-        if (runCatching { coverage()?.first }.getOrNull() != window.first) return null
-        return mapOf("from" to window.first.toString(), "through" to window.second.toString())
-    }
-
-    private fun validatePage(page: WebsitePublicSalePage, after: Long) {
-        require(page.items.size <= 250 && page.checkpointCursor >= after)
-        require(page.items.zipWithNext().all { (left, right) -> left.id < right.id })
-        require(page.items.all { it.id > after && it.id <= page.checkpointCursor })
-        require(page.checkpointCursor == (page.items.lastOrNull()?.id ?: after))
-        require(page.nextCursor == null || page.nextCursor == page.checkpointCursor)
-    }
-
-    private fun salePayload(sale: WebsitePublicSale): Map<String, Any?> {
-        require(sale.quantity in 1..1_000_000_000 && sale.gold in 1..1_000_000_000_000L)
-        require(sale.stall.matches(Regex("[A-Za-z0-9_.:-]{1,80}")) && sale.item.matches(Regex("[a-z0-9_]{1,80}")))
-        require(sale.guild.length <= 80)
-        return mapOf("id" to "market-${sale.recordingId}", "stall" to sale.stall, "guild" to sale.guild,
-            "item" to sale.item, "quantity" to sale.quantity, "gold" to sale.gold,
-            "occurredAt" to Instant.ofEpochMilli(sale.occurredAt).toString(), "direction" to "SELL", "currency" to "RAW_GOLD",
-            "awardOwner" to sale.awardOwner?.let {
-                mapOf("id" to it.id.toString(), "name" to it.name, "representative" to it.representative.toString())
-            })
-    }
 
     private fun respond(exchange: HttpExchange, status: Int, payload: Any) {
         val bytes = WebsiteSyncJson.bytes(payload)

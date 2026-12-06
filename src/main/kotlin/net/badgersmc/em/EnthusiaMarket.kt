@@ -1,7 +1,6 @@
 package net.badgersmc.em
 
 import java.time.Instant
-import net.badgersmc.em.infrastructure.website.WebsiteSalesHttpServer
 import net.badgersmc.em.application.ItemStackMatch
 import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.shop.Shop
@@ -38,7 +37,7 @@ open class EnthusiaMarket : JavaPlugin() {
     private var scheduler: NexusScheduler? = null
     private var websiteSync: net.badgersmc.em.websync.WebsiteSyncService? = null
     private var weeklyStallShowcases: net.badgersmc.em.infrastructure.website.WeeklyStallShowcases? = null
-    private var websiteSales: WebsiteSalesHttpServer? = null
+    private var websiteSales: AutoCloseable? = null
     private var bedrockHeadStore: net.badgersmc.em.websync.heads.BedrockHeadStore? = null
     private var geyserHeadIntegration: AutoCloseable? = null
     private var floodgateHeadIntegration: AutoCloseable? = null
