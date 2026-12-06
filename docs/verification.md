@@ -247,3 +247,9 @@ Project-local EARS and state tooling were absent. In-game command registration a
 ## Editable stall floors (REQ-432)
 
 A regression checks that multiple marked elevations only consider their exact floor heights. The WorldGuard fixture checks one-block depth, member-only build flags, independent roster copies, rollback restricted to floor pieces, and overlap checks against another stall's floor or legacy interior. The [interactive preview](previews/stall-ownership-floor.html) illustrates the two levels and protected lower layer. Project-local EARS and state helpers were absent. Verification in a Minecraft client remains pending.
+
+## Guild-name bidding suggestions (REQ-429)
+
+The focused regression returned UUIDs for both eligible guilds before the change. It now verifies prefix matching, multiword quoting, and replacement of only the guild argument. The Nexus registration test verifies that the command accepts a plain name, a quoted name, or a typed UUID and that the guild argument remains optional.
+
+Local Gradle test and shadowJar passed on Java 25 with the pinned LumaGuilds 3.0.39 companion. Results were 1320 tests, 0 failures, 0 errors and 16 skipped. The mobile browser simulation exercises typing, selecting a quoted name and the empty state. Project-local EARS and state helpers were absent. Minecraft client verification remains pending.

@@ -361,11 +361,11 @@ class AdminCommands(
         @Context sender: CommandSender,
         @Arg("auction") @Suggests("openAuctionStalls") auction: String,
         @Arg("amount") @Suggests("nextBid") amount: Long,
-        @Arg("guild") @Suggests("bidGuilds") guild: String? = null,
+        @Arg("guild") @Suggests("bidGuilds") guild: GuildBidArgument? = null,
     ) {
         val player = sender as? Player ?: return
         val eligible = auctionService.eligibleGuilds(player.uniqueId)
-        val selected = selectBidGuild(eligible, guild)
+        val selected = selectBidGuild(eligible, guild?.value)
         if (selected == null) {
             sender.sendMessage(lang.msg("admin.bid.failure", "reason" to "Choose an eligible guild by name or ID: ${eligible.joinToString { it.name }}"))
             return

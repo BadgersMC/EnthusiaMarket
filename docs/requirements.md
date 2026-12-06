@@ -955,3 +955,7 @@ WHEN the personal owner with guild shop management permission confirms a convers
 ## REQ-432 - Editable stall floors
 
 WHEN staff use `/em region editfloor <stallId>` and confirm the preview THE SYSTEM SHALL add or replace only the stall's marked floor region. The selected layer SHALL consist of exact-height, exposed floor blocks below that stall's existing interior. THE SYSTEM SHALL preserve the existing WorldGuard interior and ownership. IF a candidate floor would overlap a different stall, extend outside the Market parent, or expose two vertically adjacent blocks in a column THEN THE SYSTEM SHALL reject the save. Floor access SHALL follow the stall's build roster.
+
+## REQ-429 - Guild-name bidding suggestions
+
+WHEN a player completes the guild argument of /em bidguild THE SYSTEM SHALL suggest the names of eligible guilds and quote names that need it. Explicit guild IDs and the existing single-eligible-guild default SHALL remain accepted.

@@ -361,3 +361,7 @@ The command prepares a 30-second confirmation and checks the same tenancy, guild
 ## Editable stall floors (REQ-432)
 
 The separate floor editor uses the existing WorldGuard interior as its boundary. It selects a solid exposed surface directly below that interior at each marked elevation. Previously approved floor holes remain eligible for replacement. Gold particles show the editable layer. Confirmation replaces only the floor components, which participate in ownership and guild access synchronization and stall overlap checks. Existing root and air regions keep their geometry, flags and rosters.
+
+## Guild-name bidding suggestions (REQ-429)
+
+The guild argument of /em bidguild uses Brigadier's quotable string grammar. The suggestion provider reads eligible guild names from the auction service, filters prefixes case-insensitively, and escapes names for that argument. The existing resolution and guild-bank authorization handle the submitted name or UUID, and the optional argument still defaults to the player's sole eligible guild.

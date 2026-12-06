@@ -1362,3 +1362,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Select and preview one exposed layer using the existing interior boundary.
 - [x] Apply the floor independently and preserve existing regions and shop access.
 - [ ] Verify with a furnished stall and a player on a running server after activation.
+
+## Guild-name bidding suggestions (REQ-429)
+
+- [x] Reproduce UUID completions with eligible guilds containing a single-word and a multiword name.
+- [x] Complete names using the command's own argument grammar and retain ID and omitted-guild input.
+- [x] Verify suggestion replacement, argument parsing, and the existing bid command flow in automated tests.
+- [ ] Verify the suggestions in a Minecraft client after activation.

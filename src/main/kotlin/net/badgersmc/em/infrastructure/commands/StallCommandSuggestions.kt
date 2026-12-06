@@ -1,5 +1,6 @@
 package net.badgersmc.em.infrastructure.commands
 
+import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.SuggestionProvider
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -111,13 +112,25 @@ internal object StallCommandSuggestions {
 
     private fun auction(nexus: NexusContext) = mapOf(
         "nextBid" to contextual { nextBid(nexus, it) },
-        "bidGuilds" to choices { source ->
-            val player = source.sender as? Player ?: return@choices emptyList()
-            nexus.getBean(AuctionLifecycleService::class).eligibleGuilds(player.uniqueId).map { it.id }
-        },
+        "bidGuilds" to guildBids(nexus),
         "openAuctionStalls" to choices { nexus.getBean(AuctionRepository::class).allOpen().map { it.stallId.value } },
         "openAuctionIds" to choices { nexus.getBean(AuctionRepository::class).allOpen().map { it.id.value } },
     )
+
+    private fun guildBids(nexus: NexusContext) = SuggestionProvider<CommandSourceStack> { context, builder ->
+        val player = context.source.sender as? Player ?: return@SuggestionProvider builder.buildFuture()
+        val fragment = builder.remaining
+        val namePrefix = fragment.removePrefix("\"").removePrefix("'")
+        val guildNames = nexus.getBean(AuctionLifecycleService::class).eligibleGuilds(player.uniqueId)
+            .map { it.name }.distinct()
+        for (name in guildNames) {
+            val argument = StringArgumentType.escapeIfRequired(name)
+            if (name.startsWith(namePrefix, ignoreCase = true) || argument.startsWith(fragment, ignoreCase = true)) {
+                builder.suggest(argument)
+            }
+        }
+        builder.buildFuture()
+    }
 
     private fun lotImport(nexus: NexusContext, lotDirectory: Path, config: EnthusiaMarketConfig) = mapOf(
         "lotFiles" to choices { AuctionLotImport.filenames(lotDirectory) },
