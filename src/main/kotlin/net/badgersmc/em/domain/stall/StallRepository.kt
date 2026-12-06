@@ -26,6 +26,8 @@ interface StallRepository {
     fun futureRentPayments(stall: Stall, now: Instant): List<Long> = emptyList()
     /** Persist the guild award and consume its opening-round win in one transaction. */
     fun saveOpeningRoundGuildAward(stall: Stall, roundId: String)
+    /** Convert a current tenancy and its shop access in one transaction. */
+    fun convertOwnership(expected: Stall, target: OwnerRef): Boolean = false
     /** Notify projections after another repository commits a stall state change. */
     fun onExternalStateCommit(id: StallId) = Unit
     fun create(stall: Stall)

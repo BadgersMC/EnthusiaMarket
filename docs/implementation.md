@@ -347,3 +347,8 @@ The sign and renewal services read the same rate. Chat formatting is applied at 
 ## Shop creation in subdivided stalls (REQ-431)
 
 The sign-text handler and shop setup menu share a WorldGuard lookup. It maps applicable `__air_` regions to the logical stall ID before consulting the stall repository, using the same naming convention as stall access checks. The lookup preserves applicable-region order and direct IDs for standalone regions. Both creation paths use it to check that the sign and attached container belong to the same stall. The menu revalidates this at confirmation. The change uses the existing menu and sign layouts, permission checks, and stored data.
+
+
+## Stall ownership conversion (REQ-430)
+
+The command prepares a 30-second confirmation and checks the same tenancy, guild and destination again on confirmation. The SQL transaction changes ownership, prunes obsolete stall access and transfers non-admin shop authority. It retains shop IDs, locations, stock, values and historical records, and leaves the paid-through date and original acquisition untouched. Projection repair uses current persisted ownership if a guarded write loses the race. Existing refund calculation determines whether a future period could be refunded to the wrong owner.

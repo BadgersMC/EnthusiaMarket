@@ -197,6 +197,11 @@ stall:
     no_region: "<shadow:#000000:1><#FFD0C6>Stall <#C0261D><stall></#C0261D> has no WorldGuard region</shadow>"
     player_only: "<shadow:#000000:1><#FFD0C6>Only players can request an outline</shadow>"
 
+conversion:
+  quote: "<prefix><#FFCF1F>Transfer <stall> to <owner> for free.</#FFCF1F> <#FFF6E0>Your shops, stock, and paid rent stay. Stall and shop access will follow the new owner.</#FFF6E0>"
+  confirm: "<#FFCF1F><command></#FFCF1F> <#FFF6E0>(confirm within <seconds> seconds)</#FFF6E0>"
+  done: "<prefix><#B4F0AD><stall> is now owned by <owner>.</#B4F0AD>"
+  rejected: "<prefix><#FFD0C6><reason></#FFD0C6>"
 sellback:
   warn:
     header: "<prefix><shadow:#000000:1><#FFCF1F>Sellback quote for</#FFCF1F> <#FFCF1F><stall></#FFCF1F><#FFCF1F>: refund <#FFCF1F><refund></#FFCF1F> (<periods> period(s) prepaid, current period excluded). Confirm within <seconds>s.</shadow>"

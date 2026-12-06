@@ -231,3 +231,10 @@ Project-local EARS and state tools were absent. Native acceptance remains pendin
 The reported Stall 4 has a one-block registration region and 13 usable interior regions. Before the fix, shop creation queried Market with the raw child ID, while the stall repository stored the root ID. A read-only production WorldGuard snapshot matched all 50 root IDs from the opening-auction registration snapshot. 48 roots have 309 interior pieces combined. Stalls 6 and 48 use single cuboids. None of the 359 region cuboids intersected a cuboid from another stall in that snapshot.
 
 The regression checks a sign and its container in different pieces of one stall, a standalone region, an unregistered piece and world isolation. Both existing creation handlers use the same resolver. The typed-sign regression demonstrated that the listener reached shop lookup when the sign and chest belonged to different stalls. Both paths now reject that mismatch before storage access. The menu still revalidates authority on confirmation. No project-local EARS validator or state helper was present. Native Minecraft verification remains pending.
+
+
+## Stall ownership conversion (REQ-430)
+
+The previous player commands supported purchases, auction awards and sellback, with sellback deleting linked shops. The focused command, service and SQLite tests pass with both conversion directions. They cover original acquisition and paid-through fields, shop identity and values, old shop delegates, admin shops, guild leader authority, refundable prepayment, incompatible barter and region projection recovery after a guarded write loses a race. The mobile chat simulation covers confirmation in both directions and two rejection messages.
+
+Project-local EARS and state tooling were absent. In-game command registration and client acceptance remain pending. No server was changed during verification.

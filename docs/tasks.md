@@ -1341,3 +1341,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Compare the production WorldGuard geometry with the 50 registered stalls in the auction preflight snapshot.
 - [x] Route sign-text and menu creation through a shared lookup and cover subdivided, standalone and unregistered regions.
 - [ ] Verify creation and shop access in a Minecraft client after activation.
+
+
+## Stall ownership conversion (REQ-430)
+
+- [x] Define which owners can convert and protect existing refundable rent.
+- [x] Add the confirmation command and preserve shops and tenancy through a guarded ownership change.
+- [ ] Verify player interaction on a running server after activation.

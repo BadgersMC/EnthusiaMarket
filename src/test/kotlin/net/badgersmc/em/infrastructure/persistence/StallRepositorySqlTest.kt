@@ -2,20 +2,26 @@ package net.badgersmc.em.infrastructure.persistence
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import net.badgersmc.em.domain.shop.Shop
+import net.badgersmc.em.domain.shop.SignDirection
 import net.badgersmc.em.domain.stall.OwnerRef
+import net.badgersmc.em.domain.stall.RentPayment
 import net.badgersmc.em.domain.stall.RentTerms
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.domain.stall.StallState
+import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class StallRepositorySqlTest {
     private lateinit var ds: HikariDataSource
@@ -81,6 +87,54 @@ class StallRepositorySqlTest {
         io.mockk.verify(exactly = 0) { regions.addMember(any(), any(), oldMember) }
         assertEquals(setOf(newMember), assertNotNull(repo.findById(held.id)).members)
     }
+
+
+    @Test fun `converting in both directions preserves tenancy and shops and revokes old access`() {
+        val originalOwner = UUID.randomUUID()
+        val formerDelegate = UUID.randomUUID()
+        val recipient = UUID.randomUUID()
+        val guild = OwnerRef.guild(UUID.randomUUID().toString())
+        val since = Instant.parse("2026-10-19T12:00:00Z")
+        val held = newUnowned("stall4").awardTo(OwnerRef.solo(originalOwner), 6000L, since, since.plusSeconds(86400), 50)
+            .addMember(formerDelegate)
+        repo.create(held)
+        repo.savePaidExtension(held, RentPayment(held.owner, 7, since, since.plusSeconds(10)))
+        val shops = ShopRepositorySql(ds)
+        val shop = shops.upsert(conversionShop(held, formerDelegate))
+        val admin = shops.upsert(conversionShop(held, formerDelegate).copy(signX = 3, adminShop = true))
+
+        assertTrue(repo.convertOwnership(held, guild))
+        val converted = assertNotNull(repo.findById(held.id))
+        assertEquals(held.copy(owner = guild, members = emptySet(), moderationRevision = 1), converted)
+        assertEquals(shop.copy(trusted = emptySet()), shops.findById(shop.id))
+
+        assertFalse(repo.convertOwnership(held, guild))
+        assertTrue(repo.convertOwnership(converted, OwnerRef.solo(recipient)))
+        assertEquals(held.copy(owner = OwnerRef.solo(recipient), members = emptySet(), moderationRevision = 2),
+            repo.findById(held.id))
+        assertEquals(shop.copy(owner = recipient, trusted = emptySet()), shops.findById(shop.id))
+        assertEquals(admin, shops.findById(admin.id))
+        assertEquals(listOf(7L), repo.futureRentPayments(assertNotNull(repo.findById(held.id)), since.plusSeconds(5)))
+    }
+
+    @Test fun `unsupported barter leaves both stall and shop untouched`() {
+        val held = newUnowned("stall5").copy(
+            state = StallState.OWNED, owner = OwnerRef.solo(UUID.randomUUID()),
+        )
+        repo.create(held)
+        val shops = ShopRepositorySql(ds)
+        val barter = shops.upsert(conversionShop(held, UUID.randomUUID()).copy(direction = SignDirection.TRADE))
+        assertFalse(repo.convertOwnership(held, OwnerRef.guild(UUID.randomUUID().toString())))
+        assertEquals(held, repo.findById(held.id))
+        assertEquals(barter, shops.findById(barter.id))
+    }
+
+    private fun conversionShop(stall: Stall, creator: UUID) = Shop(
+        stallId = stall.id.value, owner = creator, signWorld = "world", signX = 0, signY = 64, signZ = 0,
+        containerWorld = "world", containerX = 1, containerY = 64, containerZ = 0,
+        sellItem = "sample item", sellAmount = 64, costItem = "sample currency", costAmount = 12,
+        trusted = setOf(UUID.randomUUID()), stockCount = 192, frozen = true,
+    )
 
     @Test fun `unknown id returns null`() {
         assertNull(repo.findById(StallId("nope")))

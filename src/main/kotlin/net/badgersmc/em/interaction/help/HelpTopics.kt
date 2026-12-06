@@ -24,6 +24,7 @@ object HelpTopics {
                 HelpCommandEntry("/em stall members list <stallId>", "List members of your stall.", "/em stall members list "),
                 HelpCommandEntry("/em stall offer <stallId> <price>", "List your stall for a fixed-price sale.", "/em stall offer "),
                 HelpCommandEntry("/em stall buy <stallId>", "Buy the selected stall's sell offer.", "/em stall buy "),
+                HelpCommandEntry("/em stall convert <stallId>", "Change between personal and guild ownership while keeping your shops.", "/em stall convert "),
                 HelpCommandEntry("/em sellback <stallId>", "Preview a sellback refund before confirming.", "/em sellback "),
                 HelpCommandEntry("/em sellback confirm <stallId>", "Confirm the quoted sellback within its confirmation window.", "/em sellback confirm "),
             ),

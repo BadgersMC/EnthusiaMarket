@@ -232,6 +232,7 @@ configure<net.badgersmc.nexus.permissions.gradle.NexusPermissionsExtension> {
         node("enthusiamarket.stall.buy", default = Default.TRUE, description = "Buy a stall via sell offer")
         node("enthusiamarket.stall.buyout", default = Default.TRUE, description = "Buy an unowned stall via its purchase sign")
         node("enthusiamarket.stall.offer", default = Default.TRUE, description = "Create/cancel a sell offer")
+        node("enthusiamarket.stall.convert", default = Default.TRUE, description = "Convert a stall between personal and guild ownership")
         node("enthusiamarket.stall.sellback", default = Default.TRUE, description = "Voluntarily relinquish a stall")
         node("enthusiamarket.stall.members", default = Default.TRUE, description = "Manage stall members")
         node("enthusiamarket.stall.manage.own", default = Default.TRUE, description = "Manage own stalls")

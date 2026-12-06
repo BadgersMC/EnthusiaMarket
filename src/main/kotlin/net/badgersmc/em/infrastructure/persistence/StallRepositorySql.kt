@@ -53,6 +53,62 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
         ds.connection.use { conn -> conn.inMarketTransaction { save(conn, stall) } }
     }
 
+    override fun convertOwnership(expected: Stall, target: OwnerRef): Boolean {
+        require(expected.state == StallState.OWNED && expected.owner.type != OwnerType.NONE)
+        require(target.type != OwnerType.NONE && target.type != expected.owner.type)
+        return ds.connection.use { conn ->
+            conn.inMarketTransaction {
+                if (!convertStallRow(conn, expected, target)) return@inMarketTransaction false
+                convertShopAccess(conn, expected.id, target)
+                pruneAccess(conn, expected.copy(owner = target, members = emptySet()))
+                true
+            }
+        }
+    }
+
+    private fun convertStallRow(conn: Connection, expected: Stall, target: OwnerRef): Boolean =
+        conn.prepareStatement(
+            """UPDATE stalls SET owner_type = ?, owner_id = ?, members = '',
+                     moderation_revision = moderation_revision + 1
+               WHERE id = ? AND state = 'OWNED' AND owner_type = ? AND owner_id = ?
+                 AND moderation_revision = ? AND world = ? AND region_id = ? AND members = ?
+                 AND COALESCE(owner_since, -1) = ? AND COALESCE(next_rent_at, -1) = ?
+                 AND NOT EXISTS (SELECT 1 FROM market_moderation_locks WHERE stall_id = ?)
+                 AND NOT EXISTS (SELECT 1 FROM auctions WHERE stall_id = ? AND state = 'OPEN')
+                 AND NOT EXISTS (SELECT 1 FROM sell_offers WHERE stall_id = ?)
+                 AND (? = 'SOLO' OR NOT EXISTS (
+                     SELECT 1 FROM shop_items WHERE stall_id = ? AND admin_shop = 0 AND direction = 'TRADE'
+                 ))""",
+        ).use { ps ->
+            ps.setString(1, target.type.name)
+            ps.setString(2, target.id)
+            ps.setString(3, expected.id.value)
+            ps.setString(4, expected.owner.type.name)
+            ps.setString(5, expected.owner.id)
+            ps.setLong(6, expected.moderationRevision)
+            ps.setString(7, expected.world)
+            ps.setString(8, expected.regionId)
+            ps.setString(9, StallSqlCodec.encodeMembers(expected.members))
+            ps.setLong(10, expected.ownerSince?.toEpochMilli() ?: -1)
+            ps.setLong(11, expected.nextRentAt?.toEpochMilli() ?: -1)
+            for (index in 12..14) ps.setString(index, expected.id.value)
+            ps.setString(15, target.type.name)
+            ps.setString(16, expected.id.value)
+            ps.executeUpdate() == 1
+        }
+
+    private fun convertShopAccess(conn: Connection, id: StallId, target: OwnerRef) {
+        conn.prepareStatement(
+            """UPDATE shop_items SET trusted = '', owner = CASE WHEN ? = 'SOLO' THEN ? ELSE owner END
+               WHERE stall_id = ? AND admin_shop = 0""",
+        ).use { ps ->
+            ps.setString(1, target.type.name)
+            ps.setString(2, target.id)
+            ps.setString(3, id.value)
+            ps.executeUpdate()
+        }
+    }
+
     override fun savePendingSellback(stall: Stall) {
         require(stall.state == StallState.UNOWNED)
         ds.connection.use { updateRow(it, stall) }
@@ -141,6 +197,10 @@ class StallRepositorySql(private val ds: DataSource) : StallRepository {
 
     internal fun save(conn: Connection, stall: Stall) {
         updateRow(conn, stall)
+        pruneAccess(conn, stall)
+    }
+
+    private fun pruneAccess(conn: Connection, stall: Stall) {
         if (stall.state == StallState.MODERATION_HOLD) return
         val keepCurrent = stall.state == StallState.OWNED || stall.state == StallState.GRACE
         val predicate = if (keepCurrent) " AND ownership_key <> ?" else ""

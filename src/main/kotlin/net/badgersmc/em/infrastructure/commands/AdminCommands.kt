@@ -9,6 +9,7 @@ import net.badgersmc.em.application.LimitResolutionService
 import net.badgersmc.em.application.MassAuctionResult
 import net.badgersmc.em.application.SellOfferService
 import net.badgersmc.em.application.ShopSignRenderer
+import net.badgersmc.em.application.StallConversionService
 import net.badgersmc.em.application.StallEvictionService
 import net.badgersmc.em.application.StallMemberService
 import net.badgersmc.em.application.StallOwnershipCounter
@@ -91,6 +92,7 @@ class AdminCommands(
     private val regionEditor: net.badgersmc.em.infrastructure.listeners.StallRegionEditor? = null,
     private val purchaseSignPriceImporter: net.badgersmc.em.application.PurchaseSignPriceImporter? = null,
     private val purchaseSignRefresh: net.badgersmc.em.infrastructure.listeners.PurchaseSignRefreshListener? = null,
+    private val stallConversion: StallConversionService? = null,
 ) {
     /** Pending `/em sellback` confirmations keyed on (player, stall). */
     private val pendingSellbacks =
@@ -710,6 +712,60 @@ class AdminCommands(
         }
         sender.sendMessage(msg)
     }
+
+    // ----- Change stall ownership in place -----
+
+    @Subcommand("stall convert")
+    @Permission("enthusiamarket.stall.convert")
+    fun previewStallConversion(
+        @Context sender: Player,
+        @Arg("stall") @Suggests("ownerStalls") stall: String,
+    ) {
+        val result = stallConversion?.preview(StallId(stall), sender.uniqueId)
+            ?: StallConversionService.Result.Rejected("Stall conversion is unavailable.")
+        reportConversion(sender, result)
+    }
+
+    @Subcommand("stall convert confirm")
+    @Permission("enthusiamarket.stall.convert")
+    fun confirmStallConversion(
+        @Context sender: Player,
+        @Arg("stall") @Suggests("ownerStalls") stall: String,
+    ) {
+        val result = stallConversion?.confirm(
+            StallId(stall), sender.uniqueId, sender.address?.address?.hostAddress ?: "unknown",
+        ) ?: StallConversionService.Result.Rejected("Stall conversion is unavailable.")
+        reportConversion(sender, result)
+    }
+
+    private fun reportConversion(sender: Player, result: StallConversionService.Result) {
+        when (result) {
+            is StallConversionService.Result.Ready -> {
+                val plan = result.plan
+                val command = "/em stall convert confirm ${plan.stall.id.value}"
+                sender.sendMessage(lang.msg("conversion.quote",
+                    "stall" to plan.stall.id.value, "owner" to conversionOwner(sender, plan)))
+                sender.sendMessage(lang.msg("conversion.confirm",
+                    "seconds" to StallConversionService.CONFIRM_SECONDS, "command" to command)
+                    .clickEvent(ClickEvent.suggestCommand(command)))
+            }
+            is StallConversionService.Result.Converted -> {
+                val plan = result.plan
+                runCatching {
+                    Bukkit.getPluginManager().callEvent(net.badgersmc.em.events.StallStateChangedEvent(
+                        plan.stall.id.value, StallState.OWNED, StallState.OWNED,
+                    ))
+                }.onFailure { plugin.logger.log(Level.WARNING, "Stall conversion sign refresh failed", it) }
+                sender.sendMessage(lang.msg("conversion.done",
+                    "stall" to plan.stall.id.value, "owner" to conversionOwner(sender, plan)))
+            }
+            is StallConversionService.Result.Rejected ->
+                sender.sendMessage(lang.msg("conversion.rejected", "reason" to result.reason))
+        }
+    }
+
+    private fun conversionOwner(sender: Player, plan: StallConversionService.Plan): String =
+        if (plan.target.type == OwnerType.GUILD) plan.guildName else sender.name
 
     // ----- Sellback (voluntary relinquish + refund) -----
 

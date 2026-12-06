@@ -220,6 +220,9 @@ permissions:
   enthusiamarket.stall.rent:
     default: true
     description: Rent a stall
+  enthusiamarket.stall.convert:
+    description: Convert a stall between personal and guild ownership
+    default: true
   enthusiamarket.stall.sellback:
     default: true
     description: Voluntarily relinquish a stall

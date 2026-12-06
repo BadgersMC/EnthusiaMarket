@@ -211,7 +211,7 @@ class StallSellbackService(
      * had the use of it. A stall with `nextRentAt <= now` has no
      * prepayment to refund.
      */
-    private fun computeRefund(stall: Stall): Pair<Long, Int> {
+    internal fun computeRefund(stall: Stall): Pair<Long, Int> {
         val now = Instant.now()
         val nextRent = stall.nextRentAt ?: return 0L to 0
         val remaining = Duration.between(now, nextRent)
