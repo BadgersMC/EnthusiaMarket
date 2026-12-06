@@ -1,7 +1,5 @@
 package net.badgersmc.em.infrastructure.listeners
 
-import com.sk89q.worldedit.bukkit.BukkitAdapter
-import com.sk89q.worldguard.WorldGuard
 import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.domain.stall.OwnerType
 import net.badgersmc.em.domain.stall.Stall
@@ -157,18 +155,8 @@ open class ShopCreateListener(
         }
     }
 
-    open fun findStallAt(location: Location): Stall? {
-        val world = location.world ?: return null
-        val wgWorld = BukkitAdapter.adapt(world)
-        val container = WorldGuard.getInstance().platform.regionContainer
-        val regionManager = container.get(wgWorld) ?: return null
-        val regions = regionManager.getApplicableRegions(BukkitAdapter.asBlockVector(location))
-        for (region in regions) {
-            val stall = stallRepository.findByRegion(world.name, region.id)
-            if (stall != null) return stall
-        }
-        return null
-    }
+    open fun findStallAt(location: Location): Stall? =
+        findShopCreationStall(location, stallRepository)
 
     open fun canManageStall(stall: Stall, player: Player): Boolean {
         if (player.hasPermission("enthusiamarket.admin")) return true

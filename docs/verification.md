@@ -224,3 +224,10 @@ The batch command originally sent a summary only to its sender. The sign and bid
 Market now sends one localized, clickable notice after successful batch creation, including confirmed CSV batches. The notice uses the resolved duration and the count of successfully opened auctions. Empty or rejected batches emit no public chat. Player tab completion and sign prompts use stall IDs, while typed UUIDs still route through existing bid resolution. The public notice, revised sign and confirmation text have a preview in docs/previews.
 
 Project-local EARS and state tools were absent. Native acceptance remains pending.
+
+
+## Shop creation in subdivided stalls (REQ-431)
+
+The reported Stall 4 has a one-block registration region and 13 usable interior regions. Before the fix, shop creation queried Market with the raw child ID, while the stall repository stored the root ID. A read-only production WorldGuard snapshot matched all 50 root IDs from the opening-auction registration snapshot. 48 roots have 309 interior pieces combined. Stalls 6 and 48 use single cuboids. None of the 359 region cuboids intersected a cuboid from another stall in that snapshot.
+
+The regression checks a sign and its container in different pieces of one stall, a standalone region, an unregistered piece and world isolation. Both existing creation handlers use the same resolver. The typed-sign regression demonstrated that the listener reached shop lookup when the sign and chest belonged to different stalls. Both paths now reject that mismatch before storage access. The menu still revalidates authority on confirmation. No project-local EARS validator or state helper was present. Native Minecraft verification remains pending.

@@ -342,3 +342,8 @@ Auction settlement saves the amount paid and the base rent in the same transacti
 V041 backfills the rate without rewriting winning bids, ownership, payment records or due dates. It checks registered prices first, then closed lots with a matching buyer and winning amount while excluding known refunds, then legacy flat rates. A legacy stall with insufficient evidence has no base charge. A moderation hold or restore leaves the independent base-rate column intact.
 
 The sign and renewal services read the same rate. Chat formatting is applied at the presentation boundary using explicit UTC for absolute timestamps and words for command duration confirmations.
+
+
+## Shop creation in subdivided stalls (REQ-431)
+
+The sign-text handler and shop setup menu share a WorldGuard lookup. It maps applicable `__air_` regions to the logical stall ID before consulting the stall repository, using the same naming convention as stall access checks. The lookup preserves applicable-region order and direct IDs for standalone regions. Both creation paths use it to check that the sign and attached container belong to the same stall. The menu revalidates this at confirmation. The change uses the existing menu and sign layouts, permission checks, and stored data.

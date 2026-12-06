@@ -1334,3 +1334,10 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Show stall names in player bidding suggestions and clickable sign prompts. Remove outdated sellback wording.
 - [x] Cover successful, empty and rejected batch notices and the clickable stall-name bid suggestion.
 - [ ] Verify the announcement and sign interaction in a Minecraft client after activation.
+
+
+## Shop creation in subdivided stalls (REQ-431)
+
+- [x] Compare the production WorldGuard geometry with the 50 registered stalls in the auction preflight snapshot.
+- [x] Route sign-text and menu creation through a shared lookup and cover subdivided, standalone and unregistered regions.
+- [ ] Verify creation and shop access in a Minecraft client after activation.

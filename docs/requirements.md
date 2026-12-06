@@ -936,3 +936,8 @@ WHEN Market displays an absolute rent, auction, maintenance or website-sync time
 ## REQ-428 - Batch auction notices and stall-name bidding
 
 WHEN a staff batch opens one or more auctions THE SYSTEM SHALL broadcast one message with the actual count, resolved duration and /em auctions as the bid entry point. Empty, invalid or preview-only batches SHALL NOT broadcast. Player bid suggestions and live sign hints SHALL use open stall names while continuing to accept existing auction IDs. Sellback warnings SHALL ask players to remove their belongings without claiming restoration is unimplemented.
+
+
+## REQ-431 - Shop creation in subdivided stalls
+
+WHEN a player creates a shop by filling in a wall sign or using the shop setup menu inside a subdivided stall THE SYSTEM SHALL resolve the applicable air region to its registered stall before applying the existing creation checks. THE SYSTEM SHALL require the sign and container to resolve to the same stall in both creation paths, including menu confirmation.
