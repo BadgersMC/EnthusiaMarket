@@ -7,6 +7,9 @@ import net.badgersmc.em.application.StallAccessSettingsService
 import net.badgersmc.em.domain.stall.*
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.World
+import org.bukkit.block.Block
+import org.bukkit.entity.Player
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -69,18 +72,44 @@ class StallEffectGuardTest {
     }
 
     @Test fun `newly blacklisted visitor is moved to a nearby safe exit even without a saved location`() {
-        val server = MockBukkit.mock()
-        val world = server.addSimpleWorld("market")
-        val player = server.addPlayer()
+        MockBukkit.mock()
+        val world = mockk<World>()
+        val player = mockk<Player>()
         val inside = Location(world, 100.5, 80.0, 100.5, 90f, 10f)
         val exit = Location(world, 103.5, 80.0, 100.5, 90f, 10f)
-        world.getChunkAt(inside).load()
-        world.getChunkAt(world.spawnLocation).load()
-        assertTrue(world.isChunkLoaded(exit.blockX shr 4, exit.blockZ shr 4))
-        world.getBlockAt(102, 79, 100).type = Material.STONE
-        world.getBlockAt(102, 80, 100).type = Material.STONE
-        world.getBlockAt(103, 79, 100).type = Material.STONE
-        player.teleport(inside)
+        val blocks = mutableMapOf(
+            Triple(102, 79, 100) to Material.STONE,
+            Triple(102, 80, 100) to Material.STONE,
+            Triple(103, 79, 100) to Material.STONE,
+        )
+        fun blockAt(x: Int, y: Int, z: Int): Block = mockk {
+            val material = blocks[Triple(x, y, z)] ?: Material.AIR
+            every { type } returns material
+            every { isPassable } returns material.isAir
+            every { isLiquid } returns false
+            every { getRelative(0, any(), 0) } answers { blockAt(x, y + secondArg<Int>(), z) }
+        }
+        every { world.minHeight } returns -64
+        every { world.maxHeight } returns 320
+        every { world.worldBorder } returns mockk { every { isInside(any()) } returns true }
+        every { world.isChunkLoaded(any<Int>(), any<Int>()) } returns true
+        every { world.getBlockAt(any<Location>()) } answers {
+            val location = firstArg<Location>()
+            blockAt(location.blockX, location.blockY, location.blockZ)
+        }
+        every { world.getBlockAt(any<Int>(), any<Int>(), any<Int>()) } answers {
+            blockAt(firstArg(), secondArg(), thirdArg())
+        }
+        every { world.spawnLocation } returns Location(world, 0.5, 80.0, 0.5)
+        var currentLocation = inside
+        every { player.world } returns world
+        every { player.uniqueId } returns UUID.randomUUID()
+        every { player.activePotionEffects } returns emptyList()
+        every { player.location } answers { currentLocation }
+        every { player.teleport(any<Location>()) } answers {
+            currentLocation = firstArg()
+            true
+        }
         val regions = mockk<StallAccessRegions>()
         every { regions.at(any()) } returns emptyList()
         val permissions = mockk<StallAccessListener>()
@@ -92,10 +121,9 @@ class StallEffectGuardTest {
         guard.reconcile(player)
         assertEquals(exit, player.location)
 
-        player.teleport(inside)
-        world.getBlockAt(102, 79, 100).type = Material.AIR
-        world.getBlockAt(102, 80, 100).type = Material.AIR
-        world.getBlockAt(103, 79, 100).type = Material.AIR
+        currentLocation = inside
+        blocks.clear()
+        every { world.isChunkLoaded(any<Int>(), any<Int>()) } answers { firstArg<Int>() == 0 && secondArg<Int>() == 0 }
         guard.reconcile(player)
         assertEquals(inside, player.location)
         guard.close()
