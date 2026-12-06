@@ -80,10 +80,14 @@ class StallEffectGuard(
     private fun escapeDestination(player: Player, origin: Location): Location? {
         val world = origin.world ?: return null
         // Prefer a walkway on the current level before trying stairs or another level.
-        return exitHeights.firstNotNullOfOrNull { dy ->
+        val validHeights = (world.minHeight + 1) until (world.maxHeight - 1)
+        for (dy in exitHeights) {
             val y = origin.blockY + dy
-            if (y in (world.minHeight + 1) until (world.maxHeight - 1)) exitOnLevel(player, origin, world, y) else null
+            if (y !in validHeights) continue
+            val exit = exitOnLevel(player, origin, world, y)
+            if (exit != null) return exit
         }
+        return null
     }
 
     private fun exitOnLevel(player: Player, origin: Location, world: World, y: Int): Location? {
