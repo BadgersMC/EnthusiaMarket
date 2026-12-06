@@ -45,6 +45,7 @@ class WorldGuardRegionProvisioner(
             return false
         }
         applyFlags(region, priority)
+        applyStallInteractionDefaults(region, floor = false)
         restoreAccessFlags(world, regionId, region)
         try {
             regionManager.save()
@@ -71,6 +72,7 @@ class WorldGuardRegionProvisioner(
         root.setFlag(Flags.BUILD.regionGroupFlag, RegionGroup.ALL)
         components.forEach { region ->
             applyFlags(region, priority + 1)
+            applyStallInteractionDefaults(region, floor = false)
             restoreAccessFlags(world, region.id, region)
         }
         return try {

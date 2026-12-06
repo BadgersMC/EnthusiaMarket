@@ -16,6 +16,7 @@ import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.ports.RegionProvisioner
 import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.infrastructure.worldguard.StallRegionComponentId
+import net.badgersmc.em.infrastructure.worldguard.applyStallInteractionDefaults
 import org.bukkit.Bukkit
 
 /** Builds a WorldGuard stall root and disjoint cuboids for its usable interior and marked floor. */
@@ -332,6 +333,7 @@ internal fun createFloorRegion(
             setFlag(flag, StateFlag.State.ALLOW)
             setFlag(flag.regionGroupFlag, RegionGroup.MEMBERS)
         }
+        applyStallInteractionDefaults(this, floor = true)
     }
 }
 

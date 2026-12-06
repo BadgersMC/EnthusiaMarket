@@ -56,7 +56,15 @@ open class WorldGuardRegionMemberSync : RegionMemberSync {
         regionId: String,
         block: (com.sk89q.worldguard.protection.regions.ProtectedRegion) -> Unit,
     ) {
-        findRegions(world, regionId).forEach(block)
+        val regions = findRegions(world, regionId)
+        val grouped = regions.any { it.id.startsWith(regionId + StallRegionComponentId.AIR) }
+        for (region in regions) {
+            block(region)
+            // Grouped roots are metadata markers rather than usable stall blocks.
+            if (!grouped || region.id != regionId) {
+                applyStallInteractionDefaults(region, floor = StallRegionComponentId.isFloor(region.id, regionId))
+            }
+        }
     }
 
     protected open fun findRegions(
