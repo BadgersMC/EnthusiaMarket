@@ -6,6 +6,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
+import net.badgersmc.em.application.MarketSearchQuery
 import net.badgersmc.em.application.MaterialSuggestions
 import net.badgersmc.em.application.PriceTickerService
 import net.badgersmc.em.application.ShopSearchService
@@ -55,7 +56,8 @@ object FindItemRegistrar {
                             // Offload DB queries off the main thread; open the GUI
                             // back on the server thread (REQ-605 sync requirement).
                             Bukkit.getScheduler().runTaskAsynchronously(plugin) { _ ->
-                                if (net.badgersmc.em.application.MarketSearchQuery.parse(query) == null) {
+                                val parsed = MarketSearchQuery.parse(query)
+                                if (parsed == null) {
                                     Bukkit.getScheduler().runTask(plugin) { _ ->
                                         player.sendMessage(lang.msg("shop.cmd.search.unknown_item", "query" to query))
                                     }
@@ -63,13 +65,13 @@ object FindItemRegistrar {
                                 }
                                 // Nested container metadata is inspected on the server thread.
                                 val candidates = shopRepo.all().filter { it.searchEnabled }
-                                val ticker = searchService.tickerMaterial(query)?.let {
+                                val ticker = searchService.tickerMaterial(parsed)?.let {
                                     PriceTickerService.compute(it.name, transactions)
                                 }
                                 Bukkit.getScheduler().runTask(plugin) { _ ->
                                     val results = candidates.mapNotNull { shop ->
                                         val soldItem = ItemStackSerializer.deserialize(shop.sellItem) ?: return@mapNotNull null
-                                        searchService.findMatch(shop.searchEnabled, soldItem, query)?.let {
+                                        searchService.findMatch(shop.searchEnabled, soldItem, parsed)?.let {
                                             SearchResultsMenu.Result(shop, it.material, it.nested)
                                         }
                                     }

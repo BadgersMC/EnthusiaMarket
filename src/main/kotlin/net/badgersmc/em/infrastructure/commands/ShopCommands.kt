@@ -3,6 +3,7 @@ package net.badgersmc.em.infrastructure.commands
 import net.badgersmc.em.application.BreakDeleteMode
 import net.badgersmc.em.application.AdminBreakMode
 import net.badgersmc.em.application.ItemStackSerializer
+import net.badgersmc.em.application.MarketSearchQuery
 import net.badgersmc.em.application.LookAtShopResolver
 import net.badgersmc.em.application.ShopManagementService
 import net.badgersmc.em.application.ShopSignRenderer
@@ -162,21 +163,27 @@ class ShopCommands(
         query: MarketSearchArgument,
     ) {
         val player = sender as? Player ?: run { sender.sendMessage(lang.msg("shop.cmd.players_only")); return }
-        if (net.badgersmc.em.application.MarketSearchQuery.parse(query.value) == null) {
+        val parsed = MarketSearchQuery.parse(query.value)
+        if (parsed == null) {
             player.sendMessage(lang.msg("shop.cmd.search.unknown_item", "query" to query.value)); return
         }
         val results = shopRepository.all().mapNotNull { shop ->
             val item = ItemStackSerializer.deserialize(shop.sellItem) ?: return@mapNotNull null
-            shopSearchService.findMatch(shop.searchEnabled, item, query.value)?.let {
+            shopSearchService.findMatch(shop.searchEnabled, item, parsed)?.let {
                 net.badgersmc.em.interaction.gui.SearchResultsMenu.Result(shop, it.material, it.nested)
             }
         }
-        showSearchResults(player, query.value, results)
+        showSearchResults(player, query.value, parsed, results)
     }
 
-    private fun showSearchResults(player: Player, query: String, results: List<net.badgersmc.em.interaction.gui.SearchResultsMenu.Result>) {
+    private fun showSearchResults(
+        player: Player,
+        query: String,
+        parsed: MarketSearchQuery,
+        results: List<net.badgersmc.em.interaction.gui.SearchResultsMenu.Result>,
+    ) {
         if (results.isNotEmpty()) {
-            val ticker = shopSearchService.tickerMaterial(query)?.let {
+            val ticker = shopSearchService.tickerMaterial(parsed)?.let {
                 net.badgersmc.em.application.PriceTickerService.compute(it.name, transactions)
             }
             net.badgersmc.em.interaction.gui.SearchResultsMenu(
