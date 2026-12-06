@@ -228,13 +228,15 @@ internal object StallRegionDraftValidation {
     private const val MAX_SPAN = 128
 
     fun pointError(draft: StallRegionDraft, layer: StallRegionLayer, block: Block): String? =
-        wrongWorld(draft, block) ?: invalidFloor(block) ?: mismatchedFloor(layer, block)
+        wrongWorld(draft, block) ?: invalidFloor(block, draft.floorOnly) ?: mismatchedFloor(layer, block)
 
     private fun wrongWorld(draft: StallRegionDraft, block: Block): String? =
         if (block.world.name != draft.world) "stall_region.wrong_world" else null
 
-    private fun invalidFloor(block: Block): String? =
-        if (!block.type.isSolid || !block.getRelative(0, 1, 0).isPassable) "stall_region.floor_only" else null
+    private fun invalidFloor(block: Block, floorOnly: Boolean): String? {
+        if (floorOnly) return if (block.type.isSolid) null else "stall_region.floor_solid_only"
+        return if (!block.type.isSolid || !block.getRelative(0, 1, 0).isPassable) "stall_region.floor_only" else null
+    }
 
     private fun mismatchedFloor(layer: StallRegionLayer, block: Block): String? =
         if (layer.floorY != null && layer.floorY != block.y) "stall_region.floor_mismatch" else null

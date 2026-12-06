@@ -51,10 +51,7 @@ internal class StallRegionWorldGuardWriter(
             outlines.getValue(layer).contains(BlockVector3.at(x, requireNotNull(layer.floorY) + 1, z))
         }) { x, y, z ->
             val tile = BlockVector3.at(x, y, z)
-            val above = BlockVector3.at(x, y + 1, z)
-            world.getBlockAt(x, y + 1, z).type.isAir &&
-                interior.any { it.contains(above) } && interior.none { it.contains(tile) } &&
-                (world.getBlockAt(x, y, z).type.isSolid || previous.any { it.contains(tile) })
+            isEditableFloorTile(tile, interior, previous) { world.getBlockAt(x, y, z).type.isSolid }
         }
         val occupied = tiles.toHashSet()
         if (tiles.any { it.copy(y = it.y + 1) in occupied }) return "stall_region.floor_adjacent"
@@ -301,6 +298,18 @@ internal class StallRegionWorldGuardWriter(
         private fun piecePrefix(id: String) = "${id}__air_"
         private fun pieceId(id: String, index: Int) = "${piecePrefix(id)}${index.toString().padStart(4, '0')}"
     }
+}
+
+internal fun isEditableFloorTile(
+    tile: BlockVector3,
+    interior: Collection<ProtectedRegion>,
+    previous: Collection<ProtectedRegion>,
+    isSolid: () -> Boolean,
+): Boolean {
+    // Use the saved interior boundary. Furniture can occupy a block inside that boundary.
+    val above = tile.add(0, 1, 0)
+    return interior.any { it.contains(above) } && interior.none { it.contains(tile) } &&
+        (previous.any { it.contains(tile) } || isSolid())
 }
 
 internal fun createFloorRegion(

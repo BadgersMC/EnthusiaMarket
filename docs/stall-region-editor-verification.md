@@ -43,4 +43,9 @@ Project-local EARS/state helper scripts were not present; this file and `docs/ta
 
 ### Editable floor update
 
-For a furnished or occupied stall, start `/em region editfloor <stallId>`. Mark the exposed floor corners with left-click. Use `/em region addfloor` for any additional floor. Run `/em region preview` and inspect the gold boundary, then `/em region confirm` within 30 seconds. The existing interior region remains in place and the new floor follows normal stall build permissions. No ceiling height is required for this command.
+For a furnished or occupied stall, start `/em region editfloor <stallId>`. Mark solid floor corners with left-click. A block directly above a selected corner or floor tile does not exclude it if that block's coordinate belongs to the saved stall interior. The layer below the floor and blocks outside the saved interior footprint stay outside the edit. Use `/em region addfloor` for any additional floor. Run `/em region preview` and inspect the gold boundary, then `/em region confirm` within 30 seconds. The existing interior region remains in place and the new floor follows normal stall build permissions. No ceiling height is required for this command.
+
+
+## Covered floor regression
+
+WHEN the operator previews a floor-only draft, Market SHALL include covered floor tiles directly below the saved stall interior and keep the edit confined to the selected layer. Full interior drafts still require an exposed solid corner. A previously saved floor must be previewed and confirmed again to add omitted tiles. To verify in game, place a furnishing over an existing interior coordinate, save the marked floor, remove the furnishing or reach the floor from its exposed side, and break the selected tile as the stall owner. Verify the layer below and the neighboring stall remain protected.
