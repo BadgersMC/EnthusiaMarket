@@ -2,6 +2,7 @@ package net.badgersmc.em.infrastructure.listeners
 
 import net.badgersmc.em.application.StallAccessSettingsService
 import net.badgersmc.em.domain.stall.StallCapability
+import net.badgersmc.em.infrastructure.staff.StaffSessionAccess
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 import org.bukkit.Material
@@ -18,11 +19,19 @@ import org.bukkit.event.player.PlayerTeleportEvent
 @Component
 @net.badgersmc.nexus.paper.listeners.Listener
 class StallAccessListener(private val regions: StallAccessRegions, private val access: StallAccessSettingsService) : Listener {
-    fun allowed(player: Player, location: Location, capability: StallCapability): Boolean =
-        player.hasPermission("enthusiamarket.admin") || regions.at(location).all {
-            access.allows(it.id.value, player.uniqueId, StallCapability.ENTRY) &&
-                access.allows(it.id.value, player.uniqueId, capability)
+    fun allowed(player: Player, location: Location, capability: StallCapability): Boolean {
+        if (player.hasPermission("enthusiamarket.admin")) return true
+        val actor = player.uniqueId
+        return regions.at(location).all { stall ->
+            val id = stall.id.value
+            val entryAllowed = access.allows(id, actor, StallCapability.ENTRY)
+            if (capability == StallCapability.ENTRY) {
+                entryAllowed || (access.hasConfirmedEntryBlacklist(id, actor) && StaffSessionAccess.isActive(player))
+            } else {
+                entryAllowed && access.allows(id, actor, capability)
+            }
         }
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onMove(event: PlayerMoveEvent) {

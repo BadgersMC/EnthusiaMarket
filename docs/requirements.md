@@ -963,3 +963,11 @@ WHEN a player completes the guild argument of /em bidguild THE SYSTEM SHALL sugg
 ### Outbound Market sales delivery
 
 When the outbound sales destination and its dedicated signing key are configured, Market shall send bounded HTTPS pages from the public sales archive. While the receiver generation differs from the producer generation, Market shall send no sale page. After an unsuccessful or ambiguous delivery, Market shall start the next attempt by reading the receiver's committed cursor for the same generation.
+
+## REQ-434 - Staff stall inventory inspection
+
+WHEN a Helper or player with Market inspection permission requests a chest or barrel inside a registered stall, Market shall show a read-only snapshot even if the stall has blacklisted that player. The coordinates must resolve to a loaded block belonging exclusively to that stall. Market shall record the inspector, stall and block location in the server log after the preview opens. Regular stall entry and container access follow the existing stall policy.
+
+## REQ-435 - Staff Mode entry to blacklisted stalls
+
+WHEN EnthusiaStaff confirms an active Staff Mode session for a player on the Market server, Market shall allow that player to walk or teleport into a stall with a current blacklist entry for them. The exception applies to entry only and expires with the Staff Mode session. Other entry restrictions and stall capabilities follow their existing policies.

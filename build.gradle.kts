@@ -220,6 +220,7 @@ configure<net.badgersmc.nexus.permissions.gradle.NexusPermissionsExtension> {
             child("refund")
         }
         node("enthusiamarket.admin.websync", default = Default.OP, description = "Manage website synchronization")
+        node("enthusiamarket.staff.inspect", default = Default.FALSE, description = "Inspect read-only stall chest and barrel snapshots")
         node("enthusiamarket.auction.cancel.force", default = Default.OP, description = "Force-cancel any auction")
         node("enthusiamarket.player", default = Default.TRUE, description = "Player-facing commands")
         // Player stall permissions — standalone nodes so the merger

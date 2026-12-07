@@ -71,6 +71,15 @@ class StallAccessSettingsTest {
         assertTrue(service.allows("s1", owner, StallCapability.PRICES))
     }
 
+    @Test fun `entry exception requires a current blacklist`() {
+        service.edit(owner, "s1") { it.copy(visitorFlags = mapOf(StallCapability.ENTRY to false)) }
+        assertFalse(service.hasConfirmedEntryBlacklist("s1", visitor))
+        service.edit(owner, "s1") { it.copy(blacklist = setOf(visitor)) }
+        assertTrue(service.hasConfirmedEntryBlacklist("s1", visitor))
+        stalls.invalidate("s1")
+        assertFalse(service.hasConfirmedEntryBlacklist("s1", visitor))
+    }
+
     @Test fun `settings round trip and reject stale revisions and ownership without overwriting`() {
         val old = service.current(stall())
         val saved = service.edit(owner, "s1") { it.copy(blockedEffects = setOf("INVISIBILITY", "POISON"), allowIncomingPotions = true) }

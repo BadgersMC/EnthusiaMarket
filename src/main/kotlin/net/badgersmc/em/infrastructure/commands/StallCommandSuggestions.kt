@@ -15,6 +15,7 @@ import net.badgersmc.em.domain.auction.AuctionRepository
 import net.badgersmc.em.domain.auction.AuctionState
 import net.badgersmc.em.domain.offer.SellOfferRepository
 import net.badgersmc.em.domain.ports.GuildProvider
+import net.badgersmc.em.infrastructure.listeners.StallContainerInspection
 import net.badgersmc.nexus.core.NexusContext
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
@@ -56,6 +57,10 @@ internal object StallCommandSuggestions {
     )
 
     private fun management(nexus: NexusContext, index: StallAccessIndex) = mapOf(
+        "inspectableStalls" to choices { source ->
+            val player = source.sender as? Player ?: return@choices emptyList()
+            if (StallContainerInspection.canInspect(player)) index.currentStalls().map { it.id.value } else emptyList()
+        },
         "managedStalls" to choices { source ->
             val player = source.sender as? Player ?: return@choices emptyList()
             val settings = nexus.getBean(StallAccessSettingsService::class)

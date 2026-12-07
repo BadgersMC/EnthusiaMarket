@@ -40,3 +40,13 @@ Final delivery: reconciled Market #213 passed the clean 890-case suite with zero
 When a manager opens visitor access for a guild stall, the menu shall use the owning guild's selected background when the optional Guilds title service provides it. When no themed title is available, the menu shall open with its plain title. Each control shall use a vanilla item related to its function; Trade with shops uses Raw Gold. This change adds no access grants or persistence changes.
 
 The Market build against the existing TEST Guilds JAR and 29 focused stall-access tests passed. The bridge tests cover an absent service, a registered service, and a provider that declines a title. The themed client appearance still needs TEST acceptance with both companion builds and the Guilds pack.
+
+## Read-only staff inspection
+
+Run `/stallaccess inspect <stall> <x> <y> <z>` with the chest or barrel's block coordinates. Market uses the stall's registered world. The block must be in a loaded chunk and belong to the named stall alone. For a double chest, use each block's coordinates to inspect its half.
+
+Helper identity, the legacy Helper rank permission, `enthusiamarket.staff.inspect`, or `enthusiamarket.admin` grants inspection. The command works from outside the stall and with a blacklist in place. It opens a snapshot with inventory clicks and drags disabled. A successful open writes a `Stall inspection` line to the Market server log with the staff username and UUID, stall ID, world, coordinates and block type.
+
+## Staff Mode entry
+
+Staff with an active EnthusiaStaff session on the Market server can walk or teleport into a stall that has blacklisted them. The entry exception ends when Staff Mode does. If they are still inside, the normal entry check seeks a safe exit. The exception only applies to a current blacklist. Use the read-only inspection command to view stall chests or barrels during an investigation.

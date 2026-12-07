@@ -95,6 +95,9 @@ permissions:
     - enthusiamarket.admin.websync
     - enthusiamarket.admin.region
     - enthusiamarket.admin.signprices
+  enthusiamarket.staff.inspect:
+    default: false
+    description: Inspect stall chest and barrel snapshots and record a server audit entry
   enthusiamarket.admin.bypasslimit:
     default: op
     description: Bypass all stall-ownership limits

@@ -5,8 +5,10 @@ import io.mockk.mockk
 import io.mockk.unmockkAll
 import net.badgersmc.em.application.StallAccessSettingsService
 import net.badgersmc.em.domain.stall.*
+import net.enthusia.staff.paper.api.StaffSessionService
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.plugin.ServicePriority
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -68,7 +70,7 @@ class StallEffectGuardTest {
         guard.close()
     }
 
-    @Test fun `newly blacklisted visitor is moved to a nearby safe exit even without a saved location`() {
+    @Test fun `blacklisted staff remain inside during Staff Mode and safely exit when it ends`() {
         val server = MockBukkit.mock()
         val world = server.addSimpleWorld("market")
         val player = server.addPlayer()
@@ -81,14 +83,26 @@ class StallEffectGuardTest {
         world.getBlockAt(102, 80, 100).type = Material.STONE
         world.getBlockAt(103, 79, 100).type = Material.STONE
         player.teleport(inside)
+        val stall = Stall(StallId("s"), "s", "market", StallState.OWNED, OwnerRef.solo(UUID.randomUUID()),
+            Instant.now(), 100, RentTerms.formula(1.0))
         val regions = mockk<StallAccessRegions>()
-        every { regions.at(any()) } returns emptyList()
-        val permissions = mockk<StallAccessListener>()
-        every { permissions.allowed(any(), any(), StallCapability.ENTRY) } answers {
-            val location = secondArg<Location>()
-            location.blockX >= 102 || location.blockX < 90
+        every { regions.at(any()) } answers {
+            if (firstArg<Location>().blockX in 90..101) listOf(stall) else emptyList()
         }
-        val guard = StallEffectGuard(MockBukkit.createMockPlugin(), regions, mockk(), permissions)
+        val access = mockk<StallAccessSettingsService>()
+        every { access.current(stall) } returns StallAccessSettings.defaults(stall)
+        every { access.allows("s", player.uniqueId, StallCapability.ENTRY) } returns false
+        every { access.hasConfirmedEntryBlacklist("s", player.uniqueId) } returns true
+        val staff = MockBukkit.createMockPlugin("EnthusiaStaff")
+        var active = true
+        server.servicesManager.register(
+            StaffSessionService::class.java, StaffSessionService { it == player.uniqueId && active }, staff, ServicePriority.Normal,
+        )
+        val guard = StallEffectGuard(MockBukkit.createMockPlugin(), regions, access, StallAccessListener(regions, access))
+        guard.reconcile(player)
+        assertEquals(inside, player.location)
+
+        active = false
         guard.reconcile(player)
         assertEquals(exit, player.location)
 

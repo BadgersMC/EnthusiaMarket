@@ -7,6 +7,7 @@ import net.badgersmc.em.application.StallAccessSettingsService
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.infrastructure.bedrock.PlayerNameResolver
 import net.badgersmc.em.infrastructure.listeners.StallAccessProjection
+import net.badgersmc.em.infrastructure.listeners.StallContainerInspection
 import net.badgersmc.em.interaction.gui.StallAccessMenu
 import net.badgersmc.em.interaction.StallAccessUi
 import net.badgersmc.nexus.commands.annotations.Arg
@@ -24,7 +25,17 @@ class StallAccessCommands(
     private val guilds: GuildProvider,
     private val names: PlayerNameResolver,
     private val projection: StallAccessProjection,
+    private val inspection: StallContainerInspection,
 ) {
+    @Subcommand("inspect")
+    fun inspect(
+        @Context player: Player,
+        @Arg("stall") @Suggests("inspectableStalls") id: String,
+        @Arg("x") x: Int,
+        @Arg("y") y: Int,
+        @Arg("z") z: Int,
+    ) = inspection.inspect(player, id, x, y, z)
+
     @Subcommand("settings")
     @Permission("enthusiamarket.shop.use")
     fun settings(@Context player: Player, @Arg("stall") @Suggests("managedStalls") id: String) {

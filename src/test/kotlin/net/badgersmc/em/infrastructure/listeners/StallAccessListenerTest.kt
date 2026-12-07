@@ -5,16 +5,24 @@ import io.mockk.mockk
 import io.mockk.verify
 import net.badgersmc.em.application.StallAccessSettingsService
 import net.badgersmc.em.domain.stall.*
+import net.enthusia.staff.paper.api.StaffSessionService
 import org.bukkit.Location
 import org.bukkit.block.Container
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
 import org.bukkit.event.inventory.InventoryType
+import org.bukkit.event.player.PlayerMoveEvent
+import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.inventory.Inventory
+import org.bukkit.plugin.Plugin
+import org.bukkit.plugin.RegisteredServiceProvider
+import org.bukkit.plugin.ServicePriority
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class StallAccessListenerTest {
     private val actor = UUID.randomUUID()
@@ -55,6 +63,53 @@ class StallAccessListenerTest {
         every { access.allows("s", actor, any()) } returns false
         listener.onOpen(open)
         verify { open.isCancelled = true }
+    }
+
+    @Test fun `active Staff Mode permits blacklisted entry until the session ends`() {
+        val inventory = inventory()
+        val outside = mockk<Location>()
+        every { regions.at(outside) } returns emptyList()
+        every { access.allows("s", actor, any()) } returns false
+        every { access.hasConfirmedEntryBlacklist("s", actor) } returns true
+        var active = true
+        val staff = mockk<Plugin>()
+        val session = StaffSessionService { it == actor && active }
+        val provider = RegisteredServiceProvider(StaffSessionService::class.java, session, ServicePriority.Normal, staff)
+        every { player.server.pluginManager.getPlugin("EnthusiaStaff") } returns staff
+        every { staff.isEnabled } returns true
+        every { player.server.servicesManager.getRegistrations(staff) } returns listOf(provider)
+
+        val move = mockk<PlayerMoveEvent>(relaxed = true)
+        every { move.player } returns player
+        every { move.from } returns outside
+        every { move.to } returns location
+        val teleport = mockk<PlayerTeleportEvent>(relaxed = true)
+        every { teleport.player } returns player
+        every { teleport.to } returns location
+        val open = mockk<InventoryOpenEvent>(relaxed = true)
+        every { open.player } returns player
+        every { open.inventory } returns inventory
+
+        listener.onMove(move)
+        listener.onTeleport(teleport)
+        listener.onOpen(open)
+        verify(exactly = 0) { move.isCancelled = true }
+        verify(exactly = 0) { teleport.isCancelled = true }
+        verify { open.isCancelled = true }
+
+        active = false
+        listener.onMove(move)
+        listener.onTeleport(teleport)
+        verify(exactly = 1) { move.isCancelled = true }
+        verify(exactly = 1) { teleport.isCancelled = true }
+
+        active = true
+        assertTrue(listener.allowed(player, location, StallCapability.ENTRY))
+        every { player.server.servicesManager.getRegistrations(staff) } returns emptyList()
+        assertFalse(listener.allowed(player, location, StallCapability.ENTRY))
+        every { player.server.servicesManager.getRegistrations(staff) } returns listOf(provider)
+        every { access.hasConfirmedEntryBlacklist("s", actor) } returns false
+        assertFalse(listener.allowed(player, location, StallCapability.ENTRY))
     }
 
     @Test fun `both halves of a double chest must grant access`() {

@@ -10,9 +10,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class StallAccessCommandRegistrationTest {
-    @Test fun `documented settings and blacklist commands consume arguments without literal placeholders`() {
+    @Test fun `stall access routes parse their arguments`() {
         MarketSearchArgumentRegistration.register()
         WebsiteSyncSecretArgumentRegistration.register()
+        GuildBidArgumentRegistration.register()
         val definition = PaperCommandScanner().scanCommands(
             "net.badgersmc.em.infrastructure.commands", javaClass.classLoader,
         ).single { it.annotation.name == "stallaccess" }
@@ -44,10 +45,12 @@ class StallAccessCommandRegistrationTest {
         dispatcher.execute("stallaccess settings stall24", Unit)
         dispatcher.execute("stallaccess blacklist stall24 TestVisitor true", Unit)
         dispatcher.execute("stallaccess blacklist stall24 TestVisitor false", Unit)
+        dispatcher.execute("stallaccess inspect stall24 -7 64 105", Unit)
         assertEquals<List<Pair<String, List<Any>>>>(listOf(
             "settings" to listOf("stall24"),
             "blacklist" to listOf("stall24", "TestVisitor", "true"),
             "blacklist" to listOf("stall24", "TestVisitor", "false"),
+            "inspect" to listOf("stall24", -7, 64, 105),
         ), captured)
     }
 }

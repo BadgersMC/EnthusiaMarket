@@ -95,6 +95,9 @@ class StallAccessSettingsService(
         it.state in ACTIVE_STATES && actor in current(it).blacklist
     } ?: false
 
+    fun hasConfirmedEntryBlacklist(stallId: String, actor: UUID): Boolean =
+        stallId !in uncertain && index.isFresh(stallId) && blacklistDenies(stallId, actor)
+
     private fun memberAllows(stall: Stall, actor: UUID, capability: StallCapability): Boolean {
         if (!index.isFresh(stall.id.value) || gate.isStallLocked(stall.id.value)) return false
         return when (stall.owner.type) {
