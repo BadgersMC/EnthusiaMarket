@@ -66,7 +66,7 @@ data class MarketSearchQuery(
         private val WHITESPACE = Regex("\\s+")
         private val LEVEL_SUFFIX = Regex("\\s+([+-]?[0-9]+|[IVXLCDM]+)$", RegexOption.IGNORE_CASE)
         private val ROMAN_NUMBER = Regex("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
-        private val ENCHANTMENT_NAME_ALIASES = mapOf(
+        internal val ENCHANTMENT_NAME_ALIASES = mapOf(
             "curse_of_binding" to "binding_curse",
             "curse_of_vanishing" to "vanishing_curse",
         )

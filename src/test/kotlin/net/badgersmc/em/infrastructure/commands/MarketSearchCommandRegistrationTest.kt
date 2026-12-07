@@ -14,6 +14,7 @@ class MarketSearchCommandRegistrationTest {
     @Test fun `actual Nexus search argument permits unquoted explicit selectors`() {
         MarketSearchArgumentRegistration.register()
         WebsiteSyncSecretArgumentRegistration.register()
+        GuildBidArgumentRegistration.register()
         val shop = PaperCommandScanner().scanCommands("net.badgersmc.em.infrastructure.commands", javaClass.classLoader)
             .single { it.annotation.name == "shop" }
         val search = shop.subcommands.single { it.path == listOf("search") }

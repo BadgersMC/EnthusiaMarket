@@ -293,9 +293,8 @@ open class EnthusiaMarket : JavaPlugin() {
         net.badgersmc.em.infrastructure.commands.WebsiteSyncSecretArgumentRegistration.register()
         net.badgersmc.em.infrastructure.commands.MarketSearchArgumentRegistration.register()
         net.badgersmc.em.infrastructure.commands.GuildBidArgumentRegistration.register()
-        // itemMaterials suggestion provider backs `/shop search` tab-completion (REQ-283):
-        // computed once here, prefix-filtered per keystroke by the pure MaterialSuggestions helper.
         val itemMaterialNames = org.bukkit.Material.entries.filter { it.isItem }.map { it.name }
+        val searchSuggestions = net.badgersmc.em.infrastructure.commands.marketSearchSuggestions(itemMaterialNames)
         val lotImport = net.badgersmc.em.infrastructure.commands.AuctionLotImport()
         ctx.registerBean("auctionLotImport", net.badgersmc.em.infrastructure.commands.AuctionLotImport::class, lotImport)
         ctx.registerPaperCommands(
@@ -303,12 +302,7 @@ open class EnthusiaMarket : JavaPlugin() {
             classLoader = this::class.java.classLoader,
             plugin = this,
             suggestionProviders = mapOf(
-                "itemMaterials" to com.mojang.brigadier.suggestion.SuggestionProvider<io.papermc.paper.command.brigadier.CommandSourceStack> { _, builder ->
-                    net.badgersmc.em.application.MaterialSuggestions
-                        .matching(itemMaterialNames, builder.remaining)
-                        .forEach(builder::suggest)
-                    builder.buildFuture()
-                },
+                "itemMaterials" to searchSuggestions,
                 "stallRegionIds" to com.mojang.brigadier.suggestion.SuggestionProvider { _, builder ->
                     val known = ctx.getBean(net.badgersmc.em.domain.ports.RegionProvider::class)
                         .listByPrefix(cfg.market.world, cfg.market.regionPrefix)
@@ -322,7 +316,7 @@ open class EnthusiaMarket : JavaPlugin() {
 
         // Phase 5b: Register /finditem as a top-level Paper Brigadier command.
         // @Subcommand("") crashes Nexus; we bypass it entirely.
-        net.badgersmc.em.infrastructure.commands.FindItemRegistrar.register(this, itemMaterialNames, ctx)
+        net.badgersmc.em.infrastructure.commands.FindItemRegistrar.register(this, searchSuggestions, ctx)
         net.badgersmc.em.infrastructure.commands.FindStallRegistrar.register(this, ctx)
         net.badgersmc.em.infrastructure.commands.GuildSalesRegistrar.register(this, ctx)
 
