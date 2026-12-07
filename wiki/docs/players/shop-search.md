@@ -37,7 +37,7 @@ Results open in a GUI showing:
 
 ## Enchanted books
 
-Search by the enchantment name. Add a Roman numeral or a number to match an exact level. Leave the level off to accept any level.
+Type part of an enchantment name and press Tab to complete it. Type a space after the name to see its supported levels. Use a Roman numeral or number to match an exact level. Leave the level off to accept any level.
 
 ```text
 /finditem Mending

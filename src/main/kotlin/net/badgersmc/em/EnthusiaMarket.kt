@@ -305,20 +305,14 @@ open class EnthusiaMarket : JavaPlugin() {
         // Phase 5: Register Paper commands (triggers bean creation via DI).
         net.badgersmc.em.infrastructure.commands.WebsiteSyncSecretArgumentRegistration.register()
         net.badgersmc.em.infrastructure.commands.MarketSearchArgumentRegistration.register()
-        // itemMaterials suggestion provider backs `/shop search` tab-completion (REQ-283):
-        // computed once here, prefix-filtered per keystroke by the pure MaterialSuggestions helper.
         val itemMaterialNames = org.bukkit.Material.entries.filter { it.isItem }.map { it.name }
+        val searchSuggestions = net.badgersmc.em.infrastructure.commands.marketSearchSuggestions(itemMaterialNames)
         ctx.registerPaperCommands(
             basePackage = "net.badgersmc.em",
             classLoader = this::class.java.classLoader,
             plugin = this,
             suggestionProviders = mapOf(
-                "itemMaterials" to com.mojang.brigadier.suggestion.SuggestionProvider { _, builder ->
-                    net.badgersmc.em.application.MaterialSuggestions
-                        .matching(itemMaterialNames, builder.remaining)
-                        .forEach(builder::suggest)
-                    builder.buildFuture()
-                },
+                "itemMaterials" to searchSuggestions,
                 "openAuctionIds" to com.mojang.brigadier.suggestion.SuggestionProvider { _, builder ->
                     val repo = ctx.getBean(net.badgersmc.em.domain.auction.AuctionRepository::class)
                     repo.allOpen().map { it.id.value }.forEach(builder::suggest)
@@ -329,7 +323,7 @@ open class EnthusiaMarket : JavaPlugin() {
 
         // Phase 5b: Register /finditem as a top-level Paper Brigadier command.
         // @Subcommand("") crashes Nexus; we bypass it entirely.
-        net.badgersmc.em.infrastructure.commands.FindItemRegistrar.register(this, itemMaterialNames, ctx)
+        net.badgersmc.em.infrastructure.commands.FindItemRegistrar.register(this, searchSuggestions, ctx)
         net.badgersmc.em.infrastructure.commands.GuildSalesRegistrar.register(this, ctx)
 
         // Phase 6: Discover every @Listener-annotated bean in the scan
