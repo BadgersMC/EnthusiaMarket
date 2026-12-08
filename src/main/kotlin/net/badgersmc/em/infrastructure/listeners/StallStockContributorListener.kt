@@ -67,15 +67,16 @@ open class StallStockContributorListener(private val stock: ContainerStockListen
         val contributor = capture.actor.takeUnless { sharedPool(shop, template, capture.candidates) }
         val existing = pending[shop.id]
         if (existing != null) { updatePending(existing, contributor, capture.expected); return }
-        val entry = Pending(shop, inventory, ItemStackMatch.countSimilar(inventory, template), contributor, capture.expected, contributor == null)
+        val entry = Pending(shop, inventory, ItemStackMatch.countStock(inventory, template), contributor, capture.expected, contributor == null)
         pending[shop.id] = entry
         Bukkit.getScheduler().runTask(plugin, Runnable { complete(entry) })
     }
 
-    private fun sharedPool(shop: Shop, template: ItemStack, candidates: List<Shop>): Boolean = candidates.any { other ->
-        other.id != shop.id && ItemStackSerializer.deserialize(other.sellItem)?.let {
-            ItemStackMatch.isSimilarIgnoringDamageNullZero(it, template)
-        } == true
+    private fun sharedPool(shop: Shop, template: ItemStack, candidates: List<Shop>): Boolean {
+        val matches = ItemStackMatch.stockMatcher(template)
+        return candidates.any { other ->
+            other.id != shop.id && ItemStackSerializer.deserialize(other.sellItem)?.let(matches) == true
+        }
     }
 
     private fun updatePending(entry: Pending, actor: UUID?, delta: Int?) {
@@ -86,13 +87,13 @@ open class StallStockContributorListener(private val stock: ContainerStockListen
     private fun complete(entry: Pending) {
         pending.remove(entry.shop.id)
         val current = ItemStackSerializer.deserialize(entry.shop.sellItem) ?: return
-        val after = ItemStackMatch.countSimilar(entry.inventory, current)
+        val after = ItemStackMatch.countStock(entry.inventory, current)
         val exact = entry.expected?.let { after == entry.before + it } == true
         accounting.stock(entry.shop, entry.before, after, entry.actor.takeUnless { entry.ambiguous || !exact })
     }
 
     private fun units(stack: org.bukkit.inventory.ItemStack?, item: org.bukkit.inventory.ItemStack): Int =
-        if (stack != null && ItemStackMatch.isSimilarIgnoringDamageNullZero(stack, item)) stack.amount else 0
+        if (stack != null && ItemStackMatch.stockMatcher(item)(stack)) stack.amount else 0
 
     private fun room(inventory: Inventory, item: ItemStack): Int {
         var capacity = 0

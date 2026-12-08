@@ -482,6 +482,10 @@ open class EnthusiaMarket : JavaPlugin() {
     private fun stockIfLoaded(shop: Shop): Int? {
         val container = loadedContainer(shop) ?: return null
         val templateBytes = Base64.getDecoder().decode(shop.sellItem)
+        val template = net.badgersmc.em.application.ItemStackSerializer.deserialize(shop.sellItem)
+        if (template != null && net.badgersmc.em.application.PotionShulkerStock.isShulker(template)) {
+            return ItemStackMatch.countStock(container.inventory, template)
+        }
         return ItemStackMatch.countInBytes(container.inventory, templateBytes)
     }
 

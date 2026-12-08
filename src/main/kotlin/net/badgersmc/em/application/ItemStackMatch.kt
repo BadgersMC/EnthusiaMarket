@@ -48,6 +48,21 @@ object ItemStackMatch {
             .filter { isSimilarIgnoringDamageNullZero(it, template) }
             .sumOf { it.amount }
 
+    /** Counts the advertised units available to leave a shop container. */
+    internal fun countStock(inventory: Inventory, template: ItemStack): Int {
+        val matches = stockMatcher(template)
+        return inventory.storageContents.filterNotNull().filter(matches).sumOf { it.amount }
+    }
+
+    internal fun stockMatcher(template: ItemStack): (ItemStack) -> Boolean {
+        if (!PotionShulkerStock.isShulker(template)) return { isSimilarIgnoringDamageNullZero(it, template) }
+        val expected by lazy(LazyThreadSafetyMode.NONE) { PotionShulkerStock.describe(template) }
+        return { candidate ->
+            candidate.type == template.type && (isSimilarIgnoringDamageNullZero(candidate, template) ||
+                expected?.let { it == PotionShulkerStock.describe(candidate) } == true)
+        }
+    }
+
     fun containsAtLeast(inventory: Inventory, template: ItemStack, amount: Int): Boolean =
         countIn(inventory, template) >= amount
 
