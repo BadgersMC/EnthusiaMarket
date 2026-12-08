@@ -3,6 +3,7 @@ package net.badgersmc.em.interaction.bedrock
 import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.em.application.ShopFactory
 import net.badgersmc.em.application.ShopSignRenderer
+import net.badgersmc.em.interaction.linesForItem
 import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.domain.shop.SignDirection
 import net.badgersmc.nexus.i18n.LangService
@@ -120,8 +121,6 @@ class BedrockCreateShopForm(
     private fun renderSign(shop: net.badgersmc.em.domain.shop.Shop) {
         val state = signLoc.block.state as? Sign ?: return
         val deserialized = ItemStackSerializer.deserialize(shop.sellItem)
-        val sell = deserialized?.type?.name?.lowercase() ?: "?"
-        val displayName = deserialized?.itemMeta?.displayName()
         val costDisplay = if (shop.direction == SignDirection.TRADE) {
             val costMat = ItemStackSerializer.deserialize(shop.costItem)?.type?.name?.lowercase() ?: "?"
             "${shop.costAmount}x $costMat"
@@ -129,7 +128,7 @@ class BedrockCreateShopForm(
             "${shop.costAmount}"
         }
         val side = state.getSide(org.bukkit.block.sign.Side.FRONT)
-        signRenderer.lines(shop.direction, sell, shop.sellAmount, costDisplay, displayName)
+        signRenderer.linesForItem(shop.direction, deserialized, shop.sellAmount, costDisplay)
             .forEachIndexed { i, c -> side.line(i, c) }
         state.update(true, false)
     }

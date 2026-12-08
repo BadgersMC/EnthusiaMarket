@@ -2,6 +2,7 @@ package net.badgersmc.em.infrastructure.listeners
 
 import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.em.application.ShopSignRenderer
+import net.badgersmc.em.interaction.linesForItem
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.shop.Shop
 import net.badgersmc.em.domain.shop.ShopRepository
@@ -195,8 +196,7 @@ open class SignPlaceListener(
         shopRepository.upsert(shop)
 
         // Render sign lines with the shared formatter.
-        val displayName = held.itemMeta?.displayName()
-        val signLines = signRenderer.lines(direction, held.type.name.lowercase(), amount, costDisplay, displayName)
+        val signLines = signRenderer.linesForItem(direction, held, amount, costDisplay)
         for ((i, component) in signLines.withIndex()) {
             event.line(i, component)
         }

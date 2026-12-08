@@ -18,6 +18,8 @@ class ShopSignRenderer {
 
     private val minimessage = MiniMessage.miniMessage()
 
+    data class EnchantedBookLabel(val name: String, val suffix: String)
+
     /** [SELL]/[BUY]/[TRADE] header · `Nx material` · cost display · [Shop]. */
     fun lines(
         direction: SignDirection,
@@ -25,6 +27,7 @@ class ShopSignRenderer {
         sellAmount: Int,
         costDisplay: String,
         displayName: Component? = null,
+        enchantedBook: EnchantedBookLabel? = null,
     ): List<Component> {
         val headerTag = when (direction) {
             SignDirection.BUY -> "#FFCF1F"
@@ -35,7 +38,11 @@ class ShopSignRenderer {
         val quantity = "${sellAmount}x "
         val availableWidth = WALL_SIGN_WIDTH - quantity.sumOf { glyphWidth(it.code, bold = false) }
         val customName = displayName?.let(::parseMiniMessageIfNeeded)
-        val itemName = customName?.let { fitItemName(it, availableWidth) }
+        val itemName = enchantedBook?.let { book ->
+            val nameWidth = availableWidth - book.suffix.sumOf { enchantmentGlyphWidth(it.code, false) }
+            fitItemName(Component.text(book.name, MarketText.cream), nameWidth, ::enchantmentGlyphWidth)
+                ?.append(Component.text(book.suffix, MarketText.cream))
+        } ?: customName?.let { fitItemName(it, availableWidth) }
             ?: fitItemName(Component.text(sellMaterialName.replace('_', ' '), MarketText.cream), availableWidth)
             ?: Component.text("item", MarketText.cream)
         // Escape user-provided strings to prevent MiniMessage injection
@@ -54,7 +61,11 @@ class ShopSignRenderer {
      * Use a conservative default-font width so the client does not wrap the item
      * off the sign after the quantity. Resource packs can override font metrics.
      */
-    private fun fitItemName(display: Component, availableWidth: Int): Component? {
+    private fun fitItemName(
+        display: Component,
+        availableWidth: Int,
+        widthOf: (Int, Boolean) -> Int = ::glyphWidth,
+    ): Component? {
         val plain = PlainTextComponentSerializer.plainText().serialize(display)
         val singleLine = plain
             .replace(UNPRINTABLE, "")
@@ -64,14 +75,14 @@ class ShopSignRenderer {
 
         val codePoints = singleLine.codePoints().toArray()
         val bold = hasBoldText(display)
-        if (codePoints.sumOf { glyphWidth(it, bold) } <= availableWidth) {
+        if (codePoints.sumOf { widthOf(it, bold) } <= availableWidth) {
             return if (singleLine == plain) display else Component.text(singleLine, display.style())
         }
 
-        var remainingWidth = availableWidth - glyphWidth(ELLIPSIS.code, bold)
+        var remainingWidth = availableWidth - widthOf(ELLIPSIS.code, bold)
         val shortened = StringBuilder()
         for (codePoint in codePoints) {
-            remainingWidth -= glyphWidth(codePoint, bold)
+            remainingWidth -= widthOf(codePoint, bold)
             if (remainingWidth < 0) break
             shortened.appendCodePoint(codePoint)
         }
@@ -92,6 +103,13 @@ class ShopSignRenderer {
             else -> 12
         }
         return regularWidth + if (bold) 1 else 0
+    }
+
+    private fun enchantmentGlyphWidth(codePoint: Int, bold: Boolean): Int = when (codePoint) {
+        'i'.code -> 2
+        'I'.code, 't'.code -> 4
+        'f'.code, 'k'.code -> 5
+        else -> glyphWidth(codePoint, bold)
     }
 
     private companion object {

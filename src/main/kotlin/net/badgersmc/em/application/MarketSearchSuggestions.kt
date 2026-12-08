@@ -1,7 +1,5 @@
 package net.badgersmc.em.application
 
-import java.util.Locale
-
 /** Search completions use a registry snapshot provided by the command adapter. */
 class MarketSearchSuggestions(
     private val materials: List<String>,
@@ -29,7 +27,7 @@ class MarketSearchSuggestions(
     private fun suggestionName(option: EnchantmentOption, explicit: Boolean, namespaced: Boolean, keyed: Boolean): String? {
         if (option.namespace != "minecraft" && !explicit) return null
         if (option.namespace != "minecraft" || namespaced) return "${option.namespace}:${option.key}"
-        return if (keyed) option.key else displayName(option.key)
+        return if (keyed) option.key else EnchantmentText.name(option.key)
     }
 
     private fun complete(name: String, maxLevel: Int, term: String): List<String> {
@@ -37,30 +35,11 @@ class MarketSearchSuggestions(
         if (!term.startsWith("$name ", ignoreCase = true)) return emptyList()
         val partial = term.substring(name.length + 1).trimStart()
         return (1..maxLevel).map { level ->
-            if (partial.firstOrNull()?.isDigit() == true) level.toString() else roman(level)
+            if (partial.firstOrNull()?.isDigit() == true) level.toString() else EnchantmentText.level(level)
         }.filter { it.startsWith(partial, ignoreCase = true) }.map { "$name $it" }
-    }
-
-    private fun displayName(key: String): String {
-        val label = MarketSearchQuery.ENCHANTMENT_NAME_ALIASES.entries.firstOrNull { it.value == key }?.key ?: key
-        return label.split('_').joinToString(" ") { word ->
-            if (word in LOWERCASE_WORDS) word else word.replaceFirstChar { it.titlecase(Locale.ROOT) }
-        }
-    }
-
-    private fun roman(level: Int): String = buildString {
-        var remaining = level
-        for ((value, symbol) in ROMAN_LEVELS) {
-            repeat(remaining / value) { append(symbol) }
-            remaining %= value
-        }
     }
 
     private companion object {
         const val ENCHANT_SELECTOR = "enchant:"
-        val LOWERCASE_WORDS = setOf("of", "the")
-        // Registry enchantments have at most 255 levels, so hundreds cover the full range.
-        val ROMAN_LEVELS = listOf(100 to "C", 90 to "XC", 50 to "L", 40 to "XL",
-            10 to "X", 9 to "IX", 5 to "V", 4 to "IV", 1 to "I")
     }
 }
