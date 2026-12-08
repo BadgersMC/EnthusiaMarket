@@ -183,7 +183,7 @@ class ContainerStockListener(
 
     private fun rawStockOf(inventory: Inventory, shop: Shop): Int {
         val sellStack = ItemStackSerializer.deserialize(shop.sellItem) ?: return 0
-        return ItemStackMatch.countSimilar(inventory, sellStack)
+        return ItemStackMatch.countStock(inventory, sellStack)
     }
 
     /** The shop's sign block state, or null if the sign chunk isn't loaded.

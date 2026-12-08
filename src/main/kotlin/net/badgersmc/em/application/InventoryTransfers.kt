@@ -82,10 +82,15 @@ internal fun removeSimilar(source: Inventory, template: ItemStack, amount: Int):
  * delivered to the player instead of the deserialized template.
  * Returns (collected: List<ItemStack>, leftovers: Map<Int, ItemStack>).
  */
-internal fun removeAndCollectSimilar(source: Inventory, template: ItemStack, amount: Int): Pair<List<ItemStack>, Map<Int, ItemStack>> {
+internal fun removeAndCollectSimilar(
+    source: Inventory,
+    template: ItemStack,
+    amount: Int,
+    matches: (ItemStack) -> Boolean = { ItemStackMatch.isSimilarIgnoringDamageNullZero(it, template) },
+): Pair<List<ItemStack>, Map<Int, ItemStack>> {
     val collected = mutableListOf<ItemStack>()
     var remaining = amount
-    for (item in matchingItems(source.contents, template)) {
+    for (item in source.contents.orEmpty().asSequence().filterNotNull().filter(matches)) {
         val take = minOf(item.amount, remaining)
         val batch = item.clone().apply { this.amount = take }
         source.removeItem(batch)
