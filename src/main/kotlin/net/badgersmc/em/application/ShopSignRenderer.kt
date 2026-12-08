@@ -17,6 +17,8 @@ class ShopSignRenderer {
 
     private val minimessage = MiniMessage.miniMessage()
 
+    data class EnchantedBookLabel(val name: String, val suffix: String)
+
     /** [SELL]/[BUY]/[TRADE] header · `Nx material` · cost display · [Shop]. */
     fun lines(
         direction: SignDirection,
@@ -24,6 +26,7 @@ class ShopSignRenderer {
         sellAmount: Int,
         costDisplay: String,
         displayName: Component? = null,
+        enchantedBook: EnchantedBookLabel? = null,
     ): List<Component> {
         val headerTag = when (direction) {
             SignDirection.BUY -> "gold"
@@ -31,7 +34,13 @@ class ShopSignRenderer {
             else -> "aqua"
         }
         val shadow = "<shadow:#000000:1>"
-        val itemName: Component = if (displayName != null) {
+        val quantity = "${sellAmount}x "
+        val itemName = enchantedBook?.let { book ->
+            val nameWidth = WALL_SIGN_WIDTH - quantity.sumOf(::enchantmentGlyphWidth) -
+                book.suffix.sumOf(::enchantmentGlyphWidth)
+            val name = fitEnchantmentName(book.name, nameWidth)
+            Component.text(name + book.suffix, NamedTextColor.WHITE)
+        } ?: if (displayName != null) {
             truncate(parseMiniMessageIfNeeded(displayName))
         } else {
             val truncated = if (sellMaterialName.length > 11) sellMaterialName.take(11) + "…" else sellMaterialName
@@ -65,6 +74,30 @@ class ShopSignRenderer {
         val plain = PlainTextComponentSerializer.plainText().serialize(display)
         if (plain.length <= maxLen) return display
         return Component.text(plain.take(maxLen) + "…", display.style())
+    }
+
+    private fun fitEnchantmentName(name: String, availableWidth: Int): String {
+        if (name.sumOf(::enchantmentGlyphWidth) <= availableWidth) return name
+        var remaining = availableWidth - enchantmentGlyphWidth('…')
+        val prefix = name.takeWhile { char ->
+            remaining -= enchantmentGlyphWidth(char)
+            remaining >= 0
+        }
+        return prefix.trimEnd() + '…'
+    }
+
+    private fun enchantmentGlyphWidth(char: Char): Int = when (char) {
+        'i' -> 2
+        'l' -> 3
+        ' ', 'I', 't' -> 4
+        'f', 'k' -> 5
+        in '!'..'~' -> 6
+        '…' -> 9
+        else -> 12
+    }
+
+    private companion object {
+        const val WALL_SIGN_WIDTH = 90
     }
 
     /**

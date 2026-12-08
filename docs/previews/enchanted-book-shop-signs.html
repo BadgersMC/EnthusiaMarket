@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market enchanted-book shop signs</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font: 16px system-ui, sans-serif; background: #192521; color: #fff6e0; }
+  main { max-width: 36rem; margin: auto; }
+  h1 { font-size: clamp(1.5rem, 6vw, 2rem); }
+  p { line-height: 1.5; }
+  label, select { display: block; }
+  select, button { min-height: 44px; padding: 8px 12px; font: inherit; border: 1px solid #c8ad72; border-radius: 6px; background: #302e22; color: #fff6e0; }
+  select { width: 100%; margin: 8px 0 20px; }
+  button { cursor: pointer; }
+  .sign { margin: 0 0 20px; text-align: center; border: 4px solid #856542; border-right-color: #48341e; border-bottom-color: #48341e; padding: 14px 4px; font: bold clamp(16px, 4.2vw, 20px)/1.3 monospace; background: repeating-linear-gradient(#78613b 0 7px,#715836 8px 14px,#61492f 15px 16px); text-shadow: 1px 2px #211508; }
+  .sign div:nth-child(1), .sign div:nth-child(3) { color: #ffd042; }
+</style>
+<main>
+  <h1>Enchanted-book shop signs</h1>
+  <label for="book">Listed book</label>
+  <select id="book">
+    <option>Mending</option>
+    <option>Unbreaking III</option>
+    <option>Protection IV</option>
+    <option>Mending +2</option>
+  </select>
+  <div class="sign" aria-label="Shop sign" aria-live="polite">
+    <div>[SELL]</div>
+    <div id="name">1x enchanted b…</div>
+    <div>15</div>
+    <div>Stock: 23</div>
+  </div>
+  <button type="button" id="refresh">Refresh shop sign</button>
+  <p>Simulated sign with sample price and stock. For the three-enchantment book, the other enchantments are Silk Touch and Unbreaking III.</p>
+</main>
+<script>
+  const book = document.querySelector('#book');
+  const name = document.querySelector('#name');
+  book.addEventListener('change', () => { name.textContent = '1x enchanted b…'; });
+  document.querySelector('#refresh').addEventListener('click', () => {
+    name.textContent = `1x ${book.value}`;
+  });
+</script>
+</html>
