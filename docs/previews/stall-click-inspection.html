@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market stall inspection mode</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #22201d; color: #f7ecd8; font: 16px system-ui, sans-serif; padding: 24px; }
+  main { max-width: 34rem; margin: auto; }
+  h1 { font-size: clamp(1.6rem, 7vw, 2.2rem); }
+  p { line-height: 1.5; }
+  label, select { display: block; }
+  select, button { min-height: 44px; border: 1px solid #caaa74; color: #f7ecd8; background: #3d3328; padding: 8px 12px; border-radius: 4px; font: inherit; }
+  select { margin: 6px 0 16px; width: 100%; }
+  button { cursor: pointer; }
+  .actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 8px; }
+  .inventory { margin-top: 20px; padding: 12px; border: 3px ridge #a1a19e; background: #585854; }
+  .inventory h2 { margin: 0 0 12px; font-size: 1rem; }
+  .slots { display: grid; grid-template-columns: repeat(9,1fr); gap: 4px; }
+  .slot { aspect-ratio: 1; background: #383837; border: 2px inset #777; }
+  .filled { color: #ffe290; display: grid; place-items: center; font-size: clamp(10px,2.7vw,14px); }
+  #result { min-height: 3em; }
+</style>
+<main>
+  <h1>Stall inspection mode</h1>
+  <p>Simulation for a staff member or Helper. The container represents Stall 24.</p>
+  <label for="role">Player role</label>
+  <select id="role"><option>Staff in Staff Mode</option><option>Helper</option><option>Staff out of Staff Mode</option></select>
+  <div class="actions">
+    <button id="toggle" type="button" aria-pressed="false">Inspection mode off</button>
+    <button id="open" type="button">Right-click barrel</button>
+    <button id="list" type="button">List stall containers</button>
+  </div>
+  <section id="picker" class="inventory" hidden><h2>stall24 containers</h2><button id="hidden-barrel" type="button">Barrel behind the door • Inspect</button></section>
+  <section class="inventory" id="inventory" hidden><h2 id="title">Barrel</h2><div class="slots" id="slots" aria-label="Example barrel contents"></div></section>
+  <p id="result" role="status">Use <code>/stallaccess inspectmode</code> to switch modes in-game.</p>
+</main>
+<script>
+  const role = document.querySelector('#role');
+  const toggle = document.querySelector('#toggle');
+  const inventory = document.querySelector('#inventory');
+  const title = document.querySelector('#title');
+  const result = document.querySelector('#result');
+  const picker = document.querySelector('#picker');
+  let enabled = false;
+  const slots = document.querySelector('#slots');
+  for (let i = 0; i < 27; i++) {
+    const slot = document.createElement('span');
+    slot.className = i === 9 ? 'slot filled' : 'slot';
+    if (i === 9) { slot.textContent = '23'; slot.title = '23 Raw Gold'; }
+    slots.append(slot);
+  }
+  function render() {
+    toggle.textContent = `Inspection mode ${enabled ? 'on' : 'off'}`;
+    toggle.setAttribute('aria-pressed', String(enabled));
+    inventory.hidden = true;
+    picker.hidden = true;
+  }
+  role.addEventListener('change', () => { enabled = false; result.textContent = ''; render(); });
+  toggle.addEventListener('click', () => {
+    if (role.selectedIndex === 2) {
+      result.textContent = 'Stall inspection mode requires Staff Mode or Helper rank.';
+      return;
+    }
+    enabled = !enabled;
+    result.textContent = `Stall inspection mode is ${enabled ? 'on' : 'off'}.`;
+    render();
+  });
+  document.querySelector('#open').addEventListener('click', () => {
+    inventory.hidden = false;
+    title.textContent = enabled ? 'Stall stall24 • Read-only' : 'Barrel';
+    result.textContent = enabled ? 'A read-only snapshot opened and the inspection was logged.' : 'Normal interaction continues under the player’s usual stall permissions.';
+  });
+  document.querySelector('#list').addEventListener('click', () => {
+    if (role.selectedIndex === 2) {
+      result.textContent = 'Stall inspection requires Staff Mode or inspection permission.';
+      return;
+    }
+    inventory.hidden = true;
+    picker.hidden = false;
+    result.textContent = 'Use /stallaccess containers stall24 to list loaded containers.';
+  });
+  document.querySelector('#hidden-barrel').addEventListener('click', () => {
+    inventory.hidden = false;
+    title.textContent = 'Stall stall24 • Read-only';
+    result.textContent = 'The barrel snapshot opened and the inspection was logged.';
+  });
+</script>
+</html>

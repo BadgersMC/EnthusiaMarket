@@ -11,6 +11,7 @@ import net.badgersmc.em.domain.stall.RentTerms
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallState
+import net.enthusia.staff.paper.api.StaffSessionService
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.Material
@@ -19,18 +20,25 @@ import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.Container
 import org.bukkit.entity.Player
+import org.bukkit.event.Event
 import org.bukkit.event.EventPriority
 import org.bukkit.event.HandlerList
+import org.bukkit.event.block.Action
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCreativeEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
+import org.bukkit.event.player.PlayerInteractEvent
+import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.InventoryView
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.RegisteredListener
+import org.bukkit.plugin.RegisteredServiceProvider
+import org.bukkit.plugin.ServicePriority
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
@@ -191,6 +199,124 @@ class StallContainerInspectionTest {
         InventoryDragEvent.getHandlerList().unregister(registration)
         inspect()
         verify(exactly = 0) { index.cached(any()); player.openInventory(any<Inventory>()); logger.info(any<String>()) }
+    }
+
+    @Test fun `helper toggles click inspection and ordinary click returns when switched off`() {
+        every { player.hasPermission("enthusiastaff.identity.helper") } returns true
+        val click = blockClick()
+        inspection.onContainerInteract(click)
+        verify(exactly = 0) { click.setUseInteractedBlock(any()); player.openInventory(any<Inventory>()) }
+
+        inspection.toggle(player)
+        inspection.onContainerInteract(blockClick(EquipmentSlot.OFF_HAND))
+        verify(exactly = 0) { player.openInventory(any<Inventory>()) }
+        inspection.onContainerInteract(click)
+        verify(exactly = 1) { click.setUseInteractedBlock(Event.Result.DENY) }
+        verify(exactly = 1) { click.setUseItemInHand(Event.Result.DENY) }
+        verify(exactly = 1) { player.openInventory(preview); logger.info(any<String>()) }
+        verify(exactly = 0) { container.inventory }
+
+        inspection.toggle(player)
+        inspection.onContainerInteract(click)
+        verify(exactly = 1) { click.setUseInteractedBlock(Event.Result.DENY); player.openInventory(preview) }
+    }
+
+    @Test fun `active staff can inspect and losing the session removes click inspection`() {
+        var active = true
+        val staff = mockk<Plugin>()
+        val provider = RegisteredServiceProvider(StaffSessionService::class.java,
+            StaffSessionService { it == actorId && active }, ServicePriority.Normal, staff)
+        every { staff.isEnabled } returns true
+        every { player.server.pluginManager.getPlugin("EnthusiaStaff") } returns staff
+        every { player.server.servicesManager.getRegistrations(staff) } returns listOf(provider)
+        inspection.toggle(player)
+        inspection.onContainerInteract(blockClick())
+        active = false
+        inspection.onContainerInteract(blockClick())
+        active = true
+        inspection.onContainerInteract(blockClick())
+        verify(exactly = 1) { player.openInventory(preview); logger.info(any<String>()) }
+    }
+
+    @Test fun `click inspection cannot be enabled by ordinary players and clears on quit`() {
+        every { player.server.pluginManager.getPlugin("EnthusiaStaff") } returns null
+        inspection.toggle(player)
+        inspection.onContainerInteract(blockClick())
+        every { player.hasPermission("enthusiastaff.rank.helper") } returns true
+        inspection.toggle(player)
+        val quit = mockk<PlayerQuitEvent>()
+        every { quit.player } returns player
+        inspection.onQuit(quit)
+        inspection.onContainerInteract(blockClick())
+        verify(exactly = 0) { player.openInventory(any<Inventory>()); logger.info(any<String>()) }
+    }
+
+    @Test fun `click inspection skips outside and refuses overlapping stalls`() {
+        every { player.hasPermission("enthusiastaff.rank.helper") } returns true
+        inspection.toggle(player)
+        val click = blockClick()
+        every { regions.at(location) } returns emptyList()
+        inspection.onContainerInteract(click)
+        verify(exactly = 0) { click.setUseInteractedBlock(any()) }
+        every { regions.at(location) } returns listOf(stall, stall.copy(id = StallId("stall25")))
+        inspection.onContainerInteract(click)
+        verify { click.setUseInteractedBlock(Event.Result.DENY) }
+        verify(exactly = 0) { container.snapshotInventory; logger.info(any<String>()) }
+    }
+
+    @Test fun `tagged Staff Mode tools retain their action during click inspection`() {
+        every { player.hasPermission("enthusiastaff.rank.helper") } returns true
+        inspection.toggle(player)
+        val click = blockClick()
+        val item = mockk<ItemStack>(relaxed = true)
+        val key = requireNotNull(org.bukkit.NamespacedKey.fromString("enthusiastaff:staff_tool"))
+        every { item.itemMeta.persistentDataContainer.has(key, org.bukkit.persistence.PersistentDataType.STRING) } returns true
+        every { click.item } returns item
+        inspection.onContainerInteract(click)
+        verify(exactly = 0) { click.setUseInteractedBlock(any()); player.openInventory(any<Inventory>()) }
+    }
+
+    @Test fun `helper can list a barrel without line of sight and exclude an overlapping stall`() {
+        every { player.hasPermission("enthusiastaff.rank.helper") } returns true
+        val chunk = mockk<org.bukkit.Chunk>()
+        every { chunk.x } returns -1
+        every { chunk.z } returns 6
+        every { world.loadedChunks } returns arrayOf(chunk)
+        every { regions.inspectionBounds(world, stall) } returns listOf(
+            net.badgersmc.em.domain.ports.RegionProvider.RegionBounds(-12, 62, 101, -4, 68, 108),
+        )
+        val barrel = mockk<org.bukkit.block.BlockState>()
+        every { barrel.type } returns Material.BARREL
+        every { barrel.x } returns -7
+        every { barrel.y } returns 64
+        every { barrel.z } returns 105
+        every { barrel.location } returns location
+        val overlap = mockk<org.bukkit.block.BlockState>()
+        val overlapLocation = Location(world, -6.0, 64.0, 105.0)
+        every { overlap.type } returns Material.CHEST
+        every { overlap.x } returns -6
+        every { overlap.y } returns 64
+        every { overlap.z } returns 105
+        every { overlap.location } returns overlapLocation
+        every { regions.at(overlapLocation) } returns listOf(stall, stall.copy(id = StallId("stall25")))
+        every { chunk.getTileEntities(false) } returns arrayOf(barrel, overlap)
+        val messages = mutableListOf<Component>()
+        every { player.sendMessage(capture(messages)) } returns Unit
+
+        inspection.listContainers(player, "stall24")
+
+        kotlin.test.assertEquals(listOf(net.kyori.adventure.text.event.ClickEvent.runCommand("/stallaccess inspect stall24 -7 64 105")),
+            messages.mapNotNull { it.clickEvent() })
+        verify(exactly = 0) { player.openInventory(any<Inventory>()); container.snapshotInventory }
+    }
+
+    private fun blockClick(hand: EquipmentSlot = EquipmentSlot.HAND): PlayerInteractEvent = mockk(relaxed = true) {
+        every { action } returns Action.RIGHT_CLICK_BLOCK
+        every { player } returns this@StallContainerInspectionTest.player
+        every { getHand() } returns hand
+        every { clickedBlock } returns block
+        every { item } returns null
+        every { block.location } returns location
     }
 
     private fun inspect() = inspection.inspect(player, "stall24", -7, 64, 105)

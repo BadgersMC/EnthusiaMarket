@@ -46,11 +46,17 @@ class StallAccessCommandRegistrationTest {
         dispatcher.execute("stallaccess blacklist stall24 TestVisitor true", Unit)
         dispatcher.execute("stallaccess blacklist stall24 TestVisitor false", Unit)
         dispatcher.execute("stallaccess inspect stall24 -7 64 105", Unit)
+        dispatcher.execute("stallaccess inspectmode", Unit)
+        dispatcher.execute("stallaccess containers stall24", Unit)
+        dispatcher.execute("stallaccess containers page stall24 2", Unit)
         assertEquals<List<Pair<String, List<Any>>>>(listOf(
             "settings" to listOf("stall24"),
             "blacklist" to listOf("stall24", "TestVisitor", "true"),
             "blacklist" to listOf("stall24", "TestVisitor", "false"),
             "inspect" to listOf("stall24", -7, 64, 105),
+            "inspectMode" to emptyList(),
+            "containers" to listOf("stall24"),
+            "containersPage" to listOf("stall24", 2),
         ), captured)
     }
 }
