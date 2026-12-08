@@ -719,7 +719,7 @@ open class ContainerTradeService(
     protected open fun deserializeStack(base64: String): ItemStack? = ItemStackSerializer.deserialize(base64)
 
     private fun inventoryHasStock(inventory: Inventory, template: ItemStack, amount: Int): Boolean =
-        if (PotionShulkerStock.isShulker(template)) ItemStackMatch.countStock(inventory, template) >= amount
+        if (ItemStackMatch.hasStockVariants(template)) ItemStackMatch.countStock(inventory, template) >= amount
         else inventoryHasAtLeast(inventory, template, amount)
 
     protected open fun inventoryHasAtLeast(inventory: Inventory, template: ItemStack, amount: Int): Boolean =
