@@ -35,6 +35,7 @@ data class MarketPotionSearch internal constructor(
         private val separator = Regex("""[\s_]+""")
         private val levelSuffix = Regex(" ([+-]?[0-9]+|[ivxlcdm]+)$", RegexOption.IGNORE_CASE)
         private val potionName = Regex("[a-z][a-z0-9_]*")
+        private val extendedPrefixes = listOf("long ", "extended ")
 
         internal fun canonical(name: String): String = aliases[name] ?: name
 
@@ -43,15 +44,18 @@ data class MarketPotionSearch internal constructor(
             val form = forms[term.substringBefore(' ')]
             if (form != null) term = term.substringAfter(' ', "")
             term = term.removePrefix("potion of ")
-            val extendedPrefix = term.startsWith("long ") || term.startsWith("extended ")
+            val extendedPrefix = extendedPrefixes.any(term::startsWith)
             val extendedSuffix = term.endsWith(" long")
             if (extendedPrefix) term = term.substringAfter(' ')
-            if (extendedSuffix) term = term.removeSuffix(" long")
+            return parseEffect(term.removeSuffix(" long"), form, extendedPrefix || extendedSuffix)
+        }
+
+        private fun parseEffect(term: String, form: Material?, extendedOnly: Boolean): MarketPotionSearch? {
             val suffix = levelSuffix.find(term)
             val level = suffix?.let { MarketSearchQuery.parseLevel(it.groupValues[1]) ?: return null }
             val name = term.substring(0, suffix?.range?.first ?: term.length).replace(' ', '_')
             if (!potionName.matches(name)) return null
-            return MarketPotionSearch(canonical(name), level, form, extendedPrefix || extendedSuffix)
+            return MarketPotionSearch(canonical(name), level, form, extendedOnly)
         }
     }
 }

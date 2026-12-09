@@ -63,11 +63,20 @@ class EntityLimitListener(
             counter: StallEntityCounter,
             rescan: (String) -> Map<String, Int>,
         ): Boolean {
-            if (counter.wouldExceedTypeCap(stallId, type, group.capFor(type), rescan)) return true
-            if (group.appliesTotalTo(type) && counter.wouldExceedTotal(stallId, group.total, rescan)) return true
+            if (exceedsLimit(stallId, type, group, counter, rescan)) return true
             counter.increment(stallId, type)
             return false
         }
+
+        private fun exceedsLimit(
+            stallId: String,
+            type: String,
+            group: EntityLimitGroup,
+            counter: StallEntityCounter,
+            rescan: (String) -> Map<String, Int>,
+        ): Boolean =
+            counter.wouldExceedTypeCap(stallId, type, group.capFor(type), rescan) ||
+                (group.appliesTotalTo(type) && counter.wouldExceedTotal(stallId, group.total, rescan))
     }
 
     @EventHandler
@@ -112,8 +121,7 @@ class EntityLimitListener(
         val group = baseGroup.mergeExtras(stall.extraTotal, stall.extraEntities)
         val type = entityTypeName.lowercase(java.util.Locale.ROOT)
         if (count) return decide(stallId, type, group, counter, ::scanCounts)
-        return counter.wouldExceedTypeCap(stallId, type, group.capFor(type), ::scanCounts) ||
-            (group.appliesTotalTo(type) && counter.wouldExceedTotal(stallId, group.total, ::scanCounts))
+        return exceedsLimit(stallId, type, group, counter, ::scanCounts)
     }
 
     private fun resolveStall(loc: Location): String? {

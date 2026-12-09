@@ -31,9 +31,11 @@ class StallAccessSettingsService(
         ?.takeIf { stall.state in ACTIVE_STATES && it.ownershipKey == StallAccessSettings.ownershipKey(stall) }
         ?: StallAccessSettings.defaults(stall)
 
-    fun mayManage(stall: Stall, actor: UUID): Boolean = stall.id.value !in uncertain &&
-        index.isFresh(stall.id.value) && !gate.isStallLocked(stall.id.value) &&
-        stall.state in ACTIVE_STATES && ownerAllowsManagement(stall, actor)
+    fun mayManage(stall: Stall, actor: UUID): Boolean =
+        accessIsCurrent(stall.id.value) && stall.state in ACTIVE_STATES && ownerAllowsManagement(stall, actor)
+
+    private fun accessIsCurrent(id: String): Boolean =
+        id !in uncertain && index.isFresh(id) && !gate.isStallLocked(id)
 
     private fun ownerAllowsManagement(stall: Stall, actor: UUID): Boolean = when (stall.owner.type) {
         OwnerType.NONE -> false
@@ -67,8 +69,7 @@ class StallAccessSettingsService(
     }
 
     fun mayReleaseMobBucket(stall: Stall, actor: UUID): Boolean {
-        val id = stall.id.value
-        if (stall.state !in ACTIVE_STATES || id in uncertain || !index.isFresh(id) || gate.isStallLocked(id)) return false
+        if (stall.state !in ACTIVE_STATES || !accessIsCurrent(stall.id.value)) return false
         val policy = current(stall)
         if (!policy.allowMobBuckets || actor in policy.blacklist) return false
         return when (stall.owner.type) {

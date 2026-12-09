@@ -10,11 +10,13 @@ internal object ArmorStockMatch {
     private val customDataKey = NamespacedKey.minecraft("custom_data")
 
     fun matcher(template: ItemStack): (ItemStack) -> Boolean {
-        val normalizedTemplate by lazy(LazyThreadSafetyMode.NONE) { withoutEmptyCustomData(template) }
-        return { candidate ->
-            candidate.type == template.type &&
-                (matches(candidate, template) || matchesWithEmptyDataRemoved(candidate, template, normalizedTemplate))
-        }
+        val normalizedTemplate = lazy(LazyThreadSafetyMode.NONE) { withoutEmptyCustomData(template) }
+        return { candidate -> matchesCandidate(candidate, template, normalizedTemplate) }
+    }
+
+    private fun matchesCandidate(candidate: ItemStack, template: ItemStack, normalizedTemplate: Lazy<ItemStack>): Boolean {
+        if (candidate.type != template.type) return false
+        return matches(candidate, template) || matchesWithEmptyDataRemoved(candidate, template, normalizedTemplate.value)
     }
 
     private fun matches(candidate: ItemStack, template: ItemStack): Boolean =

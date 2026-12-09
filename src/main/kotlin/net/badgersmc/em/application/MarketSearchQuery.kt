@@ -30,24 +30,26 @@ data class MarketSearchQuery(
             val prefix = normalized.substringBefore(':', "")
             val mode = MODES[prefix] ?: return null
             val term = normalized.substringAfter(':', normalized).removePrefix("MINECRAFT:")
-            if (mode == Mode.DISC) {
-                val query = MarketSearchQuery(term, mode)
-                return query.takeIf { it.discMaterial != null }
+            return when (mode) {
+                Mode.DISC -> MarketSearchQuery(term, mode).takeIf { it.discMaterial != null }
+                Mode.POTION -> MarketPotionSearch.parse(input.substringAfter(':'))
+                    ?.let { MarketSearchQuery(term, mode, potion = it) }
+                Mode.ENCHANTMENT -> parseEnchantment(input.substringAfter(':').trim())
+                    ?.let { MarketSearchQuery(term, mode, it) }
+                else -> parseGeneral(term, input, mode)
             }
-            if (mode == Mode.POTION) {
-                val potion = MarketPotionSearch.parse(input.substringAfter(':')) ?: return null
-                return MarketSearchQuery(term, mode, potion = potion)
-            }
-            if (mode == Mode.ENCHANTMENT) {
-                val enchantment = parseEnchantment(input.substringAfter(':').trim()) ?: return null
-                return MarketSearchQuery(term, mode, enchantment)
-            }
-            if ((term.length < MIN_LENGTH && !(mode == Mode.AUTO && term == "5")) || ':' in term) return null
+        }
+
+        private fun parseGeneral(term: String, input: String, mode: Mode): MarketSearchQuery? {
+            if (':' in term) return null
+            if (term.length < MIN_LENGTH && !isNumberedDisc(term, mode)) return null
             val enchantment = if (mode == Mode.AUTO) parseEnchantment(input) else null
             val potion = if (mode == Mode.AUTO) MarketPotionSearch.parse(input) else null
             val query = MarketSearchQuery(term, mode, enchantment, potion)
             return query.takeUnless { mode == Mode.CATEGORY && it.category == null }
         }
+
+        private fun isNumberedDisc(term: String, mode: Mode) = mode == Mode.AUTO && term == "5"
 
         private fun parseEnchantment(input: String): BookEnchantment? {
             val levelSuffix = LEVEL_SUFFIX.find(input)
