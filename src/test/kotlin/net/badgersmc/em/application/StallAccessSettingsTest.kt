@@ -71,6 +71,23 @@ class StallAccessSettingsTest {
         assertTrue(service.allows("s1", owner, StallCapability.PRICES))
     }
 
+    @Test fun `mob bucket setting defaults on for owners and persists when disabled`() {
+        val personal = stall().copy(id = StallId("s2"), regionId = "s2", owner = OwnerRef.solo(owner), members = setOf(visitor))
+        stalls.create(personal)
+        assertTrue(service.mayReleaseMobBucket(personal, owner))
+        assertFalse(service.mayReleaseMobBucket(personal, visitor))
+        assertFalse(service.mayReleaseMobBucket(stall(), owner))
+        every { guilds.hasShopPermission(owner, guild, GuildProvider.GuildPermission.EDIT_SHOP_STOCK) } returns true
+        assertTrue(service.mayReleaseMobBucket(stall(), owner))
+        assertFalse(service.mayReleaseMobBucket(stall(), visitor))
+        service.edit(owner, "s2") { it.copy(allowMobBuckets = false) }
+        val reloaded = StallAccessSettingsService(stalls, repo, guilds, gate)
+        assertFalse(reloaded.mayReleaseMobBucket(personal, owner))
+        assertTrue(reloaded.mayReleaseMobBucket(stall(), owner))
+        stalls.invalidate("s1")
+        assertFalse(reloaded.mayReleaseMobBucket(stall(), owner))
+    }
+
     @Test fun `entry exception requires a current blacklist`() {
         service.edit(owner, "s1") { it.copy(visitorFlags = mapOf(StallCapability.ENTRY to false)) }
         assertFalse(service.hasConfirmedEntryBlacklist("s1", visitor))

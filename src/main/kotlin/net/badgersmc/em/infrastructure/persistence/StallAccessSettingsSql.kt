@@ -102,14 +102,16 @@ class StallAccessSettingsSql(private val ds: DataSource) : StallAccessSettingsRe
         connection.prepareStatement("DELETE FROM stall_access_settings WHERE stall_id = ?").use {
             it.setString(1, settings.stallId); it.executeUpdate()
         }
-        connection.prepareStatement("INSERT INTO stall_access_settings (stall_id, ownership_key, visitor_flags, blacklist, blocked_effects, allow_potions, allies, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").use {
+        connection.prepareStatement("INSERT INTO stall_access_settings (stall_id, ownership_key, visitor_flags, blacklist, blocked_effects, allow_potions, allies, revision, allow_mob_buckets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").use {
             it.setString(1, settings.stallId); it.setString(2, settings.ownershipKey)
             it.setString(3, settings.visitorFlags.entries.sortedBy { flag -> flag.key.name }.joinToString(",") { flag -> "${flag.key.name}=${flag.value}" })
             it.setString(4, settings.blacklist.map(UUID::toString).sorted().joinToString(","))
             it.setString(5, settings.blockedEffects.sorted().joinToString(",")); it.setInt(6, if (settings.allowIncomingPotions) 1 else 0)
             it.setString(7, settings.allies.toSortedMap().entries.joinToString(";") { ally ->
                 "${ally.key}=${ally.value.map(StallCapability::name).sorted().joinToString(",")}" })
-            it.setLong(8, settings.revision); check(it.executeUpdate() == 1)
+            it.setLong(8, settings.revision)
+            it.setInt(9, if (settings.allowMobBuckets) 1 else 0)
+            check(it.executeUpdate() == 1)
         }
     }
 
@@ -125,7 +127,7 @@ class StallAccessSettingsSql(private val ds: DataSource) : StallAccessSettingsRe
             val parts = entry.split('=', limit = 2)
             UUID.fromString(parts[0]).toString() to split(parts[1]).map(StallCapability::valueOf).toSet()
         },
-        row.getLong("revision"),
+        row.getLong("revision"), row.getInt("allow_mob_buckets") == 1,
     )
 
     private fun split(value: String): List<String> = value.split(',').filter(String::isNotEmpty)

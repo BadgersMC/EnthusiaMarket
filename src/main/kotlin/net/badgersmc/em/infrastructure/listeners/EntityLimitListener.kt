@@ -11,6 +11,8 @@ import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.player.PlayerBucketEmptyEvent
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.EntityDeathEvent
@@ -74,6 +76,19 @@ class EntityLimitListener(
         if (checkAndMaybeCancel(event.location, event.entityType.name)) event.isCancelled = true
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onMobBucketEmpty(event: PlayerBucketEmptyEvent) {
+        val type = StallMobBucketGuard.bucketEntities[event.bucket] ?: return
+        if (checkAndMaybeCancel(event.block.location, type.name, count = false)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun countMobBucket(event: CreatureSpawnEvent) {
+        if (event.spawnReason != CreatureSpawnEvent.SpawnReason.BUCKET) return
+        val stallId = resolveStall(event.location) ?: return
+        counter.increment(stallId, event.entityType.name.lowercase(java.util.Locale.ROOT))
+    }
+
     @EventHandler
     fun onEntityPlace(event: EntityPlaceEvent) {
         if (checkAndMaybeCancel(event.entity.location, event.entity.type.name)) event.isCancelled = true
@@ -90,13 +105,15 @@ class EntityLimitListener(
         counter.decrement(stallId, event.entityType.name.lowercase(java.util.Locale.ROOT))
     }
 
-    private fun checkAndMaybeCancel(loc: Location, entityTypeName: String): Boolean {
+    private fun checkAndMaybeCancel(loc: Location, entityTypeName: String, count: Boolean = true): Boolean {
         val stallId = resolveStall(loc) ?: return false
         val stall = stalls.findById(StallId(stallId)) ?: return false
         val baseGroup = EntityLimitConfig.groupFor(groups, stall.kind)
         val group = baseGroup.mergeExtras(stall.extraTotal, stall.extraEntities)
         val type = entityTypeName.lowercase(java.util.Locale.ROOT)
-        return decide(stallId, type, group, counter, ::scanCounts)
+        if (count) return decide(stallId, type, group, counter, ::scanCounts)
+        return counter.wouldExceedTypeCap(stallId, type, group.capFor(type), ::scanCounts) ||
+            (group.appliesTotalTo(type) && counter.wouldExceedTotal(stallId, group.total, ::scanCounts))
     }
 
     private fun resolveStall(loc: Location): String? {

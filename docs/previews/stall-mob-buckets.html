@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner mob buckets · Market settings</title>
+<style>
+:root{color-scheme:dark;background:#15131b;color:#f3e7d1;font:1rem system-ui}body{margin:0}main{max-width:38rem;margin:auto;padding:1.5rem}h1{margin:.5rem 0;font-size:clamp(1.5rem,6vw,2.2rem)}p{line-height:1.5}section{background:#28242e;padding:1rem;border:1px solid #54485b;border-radius:.75rem;margin:1rem 0}button,select{min-height:44px;border:1px solid #8e7795;border-radius:.5rem;background:#372f3d;color:inherit;padding:.6rem .8rem;font:inherit}button{cursor:pointer}.toggle{display:grid;gap:.5rem;margin-top:.5rem;text-align:left;width:100%}output{font-weight:700}.on{color:#a0e5ae}.off{color:#ffaaa0}.controls{display:grid;gap:.75rem}.muted{color:#ccbdce}
+</style>
+</head>
+<body><main>
+<h1>Owner mob buckets</h1>
+<p class="muted">Interactive simulation of the new toggle in <code>/stallaccess settings &lt;stall&gt;</code>.</p>
+<section>
+<h2>Visitor access</h2>
+<button class="toggle" id="toggle" type="button" aria-pressed="true"><span>🪣 Owner mob buckets</span><output id="state" class="on">Allowed</output></button>
+<p class="muted">In the game, either the bucket icon or the pane beneath it changes the setting.</p>
+</section>
+<section class="controls">
+<label for="actor">Try releasing a bucketed mob as</label>
+<select id="actor"><option value="owner">Personal stall owner</option><option value="guild">Guild member with stock-edit permission</option><option value="visitor">Visitor or trusted personal stall member</option></select>
+<button type="button" id="try">Release mob in stall</button>
+<output id="result" aria-live="polite">Choose a player and try releasing a mob.</output>
+</section>
+</main>
+<script>
+const toggle=document.querySelector('#toggle'),state=document.querySelector('#state'),actor=document.querySelector('#actor'),result=document.querySelector('#result');
+let enabled=true;
+toggle.onclick=()=>{enabled=!enabled;toggle.setAttribute('aria-pressed',enabled);state.textContent=enabled?'Allowed':'Blocked';state.className=enabled?'on':'off';result.textContent='Setting saved in this simulation.';};
+document.querySelector('#try').onclick=()=>{result.textContent=enabled&&actor.value!=='visitor'?'Mob released in the stall.':'Release blocked. The mob stays in the bucket.';};
+</script>
+</body></html>
