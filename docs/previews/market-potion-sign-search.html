@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market potion and music disc signs</title>
+<style>
+  :root { color-scheme: dark; font: 17px system-ui, sans-serif; color: #fff6e0; background: #221b17; }
+  main { max-width: 45rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.65rem; }
+  label { display: block; margin-bottom: .4rem; }
+  select { width: 100%; min-height: 3rem; padding: .4rem; font: inherit; }
+  ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); list-style: none; padding: 0; gap: 1rem; }
+  li { background: #52361d; border: 3px solid #906033; border-radius: .2rem; padding: 1rem; text-align: center; }
+  li[hidden] { display: none; }
+  li strong, li span, li small { display: block; }
+  li strong { color: #ffcf1f; }
+  li span { font-size: 1.1rem; }
+  li small { margin-top: .5rem; }
+  code { overflow-wrap: anywhere; }
+</style>
+<main>
+  <h1>Market potion and music disc signs</h1>
+  <label for="query">Try a /finditem search</label>
+  <select id="query">
+    <option value="all">Show all sample signs</option>
+    <option value="strong">Strength II</option>
+    <option value="splash">potion:splash strength II</option>
+    <option value="extended">potion:extended strength</option>
+    <option value="pigstep">Pigstep</option>
+    <option value="creator">disc:creator (music box)</option>
+    <option value="five">disc:5</option>
+  </select>
+  <p id="result" aria-live="polite">6 sample signs</p>
+  <ul id="shops">
+    <li data-match="strong splash"><strong>[SELL]</strong><span>1x Strength II</span><strong>15</strong><span>Stock: 50</span><small>Splash potion</small></li>
+    <li data-match="strong"><strong>[SELL]</strong><span>1x Strength II</span><strong>15</strong><span>Stock: 48</span><small>Drinkable potion</small></li>
+    <li data-match="extended"><strong>[SELL]</strong><span>1x Strength Long</span><strong>15</strong><span>Stock: 54</span><small>Drinkable potion</small></li>
+    <li data-match="pigstep"><strong>[SELL]</strong><span>1x Pigstep</span><strong>5</strong><span>Stock: 27</span></li>
+    <li data-match="creator"><strong>[SELL]</strong><span>1x Creator (Box)</span><strong>5</strong><span>Stock: 8</span></li>
+    <li data-match="five"><strong>[SELL]</strong><span>1x 5</span><strong>5</strong><span>Stock: 3</span></li>
+  </ul>
+  <p><small>Interactive preview with sample stock. Bottle type is shown below each sign for this preview.</small></p>
+</main>
+<script>
+  const query = document.querySelector('#query');
+  const samples = [...document.querySelectorAll('#shops li')];
+  const result = document.querySelector('#result');
+  query.addEventListener('change', () => {
+    let matches = 0;
+    for (const sample of samples) {
+      sample.hidden = query.value !== 'all' && !sample.dataset.match.split(' ').includes(query.value);
+      if (!sample.hidden) matches += 1;
+    }
+    result.textContent = query.value === 'all' ? '6 sample signs' : `${matches} matching ${matches === 1 ? 'shop' : 'shops'}`;
+  });
+</script>
+</html>
