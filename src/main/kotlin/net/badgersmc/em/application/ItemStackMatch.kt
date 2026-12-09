@@ -1,6 +1,5 @@
 package net.badgersmc.em.application
 
-import io.papermc.paper.datacomponent.DataComponentTypes.REPAIR_COST
 import org.bukkit.Tag
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
@@ -68,17 +67,12 @@ object ItemStackMatch {
             }
             matches
         }
-        isPlayerArmor(template) -> { candidate ->
-            candidate.type == template.type && (isSimilarIgnoringDamageNullZero(candidate, template) ||
-                candidate.matchesWithoutData(template, ignoredArmorStockComponents, true))
-        }
+        isPlayerArmor(template) -> ArmorStockMatch.matcher(template)
         else -> { candidate -> isSimilarIgnoringDamageNullZero(candidate, template) }
     }
 
     private fun isPlayerArmor(item: ItemStack): Boolean =
         item.type?.let { Tag.ITEMS_TRIMMABLE_ARMOR.isTagged(it) } == true
-
-    private val ignoredArmorStockComponents = setOf(REPAIR_COST)
 
     fun containsAtLeast(inventory: Inventory, template: ItemStack, amount: Int): Boolean =
         countIn(inventory, template) >= amount
