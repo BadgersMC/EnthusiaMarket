@@ -80,7 +80,7 @@ class SchematicRestoreTest {
         verify(exactly = 1) {
             schematics.restore(graceStall.id.value, graceStall.world, graceStall.regionId)
         }
-        verify { auctionRepo.create(any()) }
+        verify { auctionRepo.create(any(), captureEmergencyListings = true) }
         verify {
             stallRepo.save(match {
                 it.state == StallState.EMERGENCY_AUCTIONING && it.members.isEmpty()
@@ -107,6 +107,7 @@ class SchematicRestoreTest {
     ): StallSellbackService {
         val stalls = mockk<StallRepository>(relaxUnitFun = true)
         every { stalls.findById(StallId("stall_01")) } returns ownedStall
+        every { stalls.conversionRecord(ownedStall.id) } returns null
         val shops = mockk<ShopRepository>(relaxed = true)
         every { shops.findByStall(any()) } returns emptyList()
         val economy = mockk<EconomyProvider>()

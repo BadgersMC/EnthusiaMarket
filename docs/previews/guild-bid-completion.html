@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guild auction command preview</title>
+<style>
+:root{color-scheme:dark;font:1rem system-ui,sans-serif;background:#181d23;color:#fbf4e6}
+main{max-width:38rem;margin:auto;padding:clamp(1rem,5vw,3rem)}
+label{display:block;margin-block:1.5rem .5rem}
+input,button{box-sizing:border-box;min-height:44px;font:inherit;border:1px solid #566672;border-radius:.4rem;color:inherit;background:#252e38;padding:.55rem .75rem}
+input{width:100%;font-family:monospace}
+ul{display:grid;gap:.45rem;list-style:none;padding:0}
+button{width:100%;text-align:left;color:#ffd67b}
+button:focus-visible,input:focus-visible{outline:2px solid #ffd67b;outline-offset:2px}
+small{color:#c9d3de}
+</style>
+</head>
+<body>
+<main>
+  <h1>Guild bid autocomplete</h1>
+  <small>Interactive simulation. Uses sample guilds and submits no bid.</small>
+  <label for="command">Type a guild name after the bid amount, or select a suggestion.</label>
+  <input id="command" value="/em bidguild stall41 150 " spellcheck="false" autocomplete="off">
+  <ul id="suggestions" aria-label="Guild suggestions"></ul>
+  <p id="empty" hidden>No eligible guilds match.</p>
+</main>
+<script>
+const prefix = '/em bidguild stall41 150 ';
+const guilds = ['IceBreakers', 'The Forge'];
+const input = document.querySelector('#command');
+const list = document.querySelector('#suggestions');
+const empty = document.querySelector('#empty');
+
+function argument(name) {
+  return /^[a-z0-9_.+-]+$/i.test(name) ? name : '"' + name.replace(/["\\]/g, '\\$&') + '"';
+}
+
+function render() {
+  const fragment = input.value.startsWith(prefix) ? input.value.slice(prefix.length) : null;
+  list.replaceChildren();
+  if (fragment === null) {
+    empty.hidden = true;
+    return;
+  }
+  const query = fragment.replace(/^["']/, '').toLowerCase();
+  const matching = guilds.filter(name => name.toLowerCase().startsWith(query) ||
+    argument(name).toLowerCase().startsWith(fragment.toLowerCase()));
+  empty.hidden = matching.length > 0;
+  for (const name of matching) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = argument(name);
+    button.addEventListener('click', () => {
+      input.value = prefix + argument(name);
+      input.focus();
+      list.replaceChildren();
+      empty.hidden = true;
+    });
+    item.append(button);
+    list.append(item);
+  }
+}
+input.addEventListener('input', render);
+render();
+</script>
+</body>
+</html>

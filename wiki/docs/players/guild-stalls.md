@@ -18,6 +18,21 @@ Right-click a purchase sign on an UNOWNED stall and select **Guild** from the me
 
 You must be in a guild to do this.
 
+## Changing an existing stall's ownership
+
+Run `/em stall convert <stallId>` and review the receiving owner. To confirm, run
+`/em stall convert confirm <stallId>` within 30 seconds.
+
+A personal owner can transfer their stall to their own guild with the
+`MANAGE_SHOPS` rank permission. Only the owning guild's leader can transfer a
+guild stall back to their own personal ownership.
+
+The transfer is free. Shops, stock, prices, and current paid rent carry over.
+The new owner controls future shop payments and rent. Old delegated access is
+cleared. Destination stall limits apply. Resolve any sale offer or auction
+and wait until the current rent period is the only remaining period. Guild
+stalls support BUY and SELL shops.
+
 ## Guild permissions
 
 Guild members need specific permissions to interact with guild stalls:

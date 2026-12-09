@@ -4,6 +4,9 @@ import net.badgersmc.em.application.StallAccessSettingsService
 import net.badgersmc.em.domain.stall.StallCapability
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Bukkit
+import org.bukkit.Location
+import org.bukkit.Material
+import org.bukkit.block.Block
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -40,7 +43,6 @@ class StallEffectGuard(
     }
     private val held = mutableMapOf<UUID, MutableMap<PotionEffectType, Held>>()
     private val changing = mutableSetOf<UUID>()
-    private val lastAllowed = mutableMapOf<UUID, org.bukkit.Location>()
     private val task = Bukkit.getScheduler().runTaskTimer(plugin, Runnable {
         Bukkit.getOnlinePlayers().forEach { reconcile(it) }
     }, 1L, 10L)
@@ -69,24 +71,39 @@ class StallEffectGuard(
     }
 
     private fun reconcileEntry(player: Player) {
-        if (permissions.allowed(player, player.location, StallCapability.ENTRY)) {
-            lastAllowed[player.uniqueId] = player.location.clone()
-            return
-        }
-        val candidate = escapeDestination(player) ?: return
-        player.teleport(candidate)
+        val origin = player.location
+        if (permissions.allowed(player, origin, StallCapability.ENTRY)) return
+        escapeDestination(player, origin)?.let { player.teleport(it) }
     }
 
-    private fun escapeDestination(player: Player): org.bukkit.Location? {
-        for (location in listOfNotNull(lastAllowed[player.uniqueId], player.world.spawnLocation)) {
-            if (allowedDestination(player, location)) return location
+    private fun escapeDestination(player: Player, origin: Location): Location? {
+        val world = origin.world ?: return null
+        val border = world.worldBorder
+        // Prefer a walkway on the current level before trying stairs or another level.
+        for (dy in exitHeights) {
+            val y = origin.blockY + dy
+            if (y <= world.minHeight || y >= world.maxHeight - 1) continue
+            for ((dx, dz) in exitColumns) {
+                val x = origin.blockX + dx
+                val z = origin.blockZ + dz
+                if (!world.isChunkLoaded(x shr 4, z shr 4)) continue
+                val location = Location(world, x + 0.5, y.toDouble(), z + 0.5, origin.yaw, origin.pitch)
+                if (border.isInside(location) && safeLanding(location) &&
+                    permissions.allowed(player, location, StallCapability.ENTRY)) return location
+            }
         }
         return null
     }
 
-    private fun allowedDestination(player: Player, location: org.bukkit.Location): Boolean =
-        location.world?.isChunkLoaded(location.blockX shr 4, location.blockZ shr 4) == true &&
-            permissions.allowed(player, location, StallCapability.ENTRY)
+    private fun safeLanding(location: Location): Boolean {
+        val feet = location.block
+        val floor = feet.getRelative(0, -1, 0)
+        return floor.type.isSolid && floor.type !in hazardousLandingBlocks &&
+            clearLandingBlock(feet) && clearLandingBlock(feet.getRelative(0, 1, 0))
+    }
+
+    private fun clearLandingBlock(block: Block): Boolean =
+        block.isPassable && !block.isLiquid && block.type !in hazardousLandingBlocks
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onEffect(event: EntityPotionEffectEvent) {
@@ -103,8 +120,8 @@ class StallEffectGuard(
     private fun blocksIncoming(settings: net.badgersmc.em.domain.stall.StallAccessSettings, effect: String, incoming: Boolean): Boolean =
         effect in settings.blockedEffects || (incoming && !settings.allowIncomingPotions)
 
-    @EventHandler fun onDeath(event: PlayerDeathEvent) { held.remove(event.entity.uniqueId); lastAllowed.remove(event.entity.uniqueId) }
-    @EventHandler fun onQuit(event: PlayerQuitEvent) { restore(event.player); lastAllowed.remove(event.player.uniqueId) }
+    @EventHandler fun onDeath(event: PlayerDeathEvent) { held.remove(event.entity.uniqueId) }
+    @EventHandler fun onQuit(event: PlayerQuitEvent) { restore(event.player) }
 
     private fun restore(player: Player) {
         val effects = held.remove(player.uniqueId) ?: return
@@ -121,6 +138,22 @@ class StallEffectGuard(
     override fun close() {
         task.cancel()
         Bukkit.getOnlinePlayers().forEach(::restore)
-        held.clear(); lastAllowed.clear()
+        held.clear()
+    }
+
+    private companion object {
+        const val EXIT_RADIUS = 16
+        val exitHeights = listOf(0, -1, 1, -2, 2, -3, 3)
+        val exitColumns = (-EXIT_RADIUS..EXIT_RADIUS).flatMap { x ->
+            (-EXIT_RADIUS..EXIT_RADIUS).mapNotNull { z ->
+                (x to z).takeIf { x * x + z * z in 1..EXIT_RADIUS * EXIT_RADIUS }
+            }
+        }.sortedBy { (x, z) -> x * x + z * z }
+        val hazardousLandingBlocks = setOf(
+            Material.FIRE, Material.SOUL_FIRE, Material.CACTUS, Material.MAGMA_BLOCK,
+            Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.SWEET_BERRY_BUSH,
+            Material.WITHER_ROSE, Material.POWDER_SNOW, Material.NETHER_PORTAL, Material.END_PORTAL,
+            Material.BUBBLE_COLUMN, Material.POINTED_DRIPSTONE,
+        )
     }
 }

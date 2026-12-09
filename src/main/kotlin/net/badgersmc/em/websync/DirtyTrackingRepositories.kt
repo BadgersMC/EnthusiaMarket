@@ -54,9 +54,30 @@ class DirtyTrackingStallRepository(
         notify(stall.id.value)
     }
 
+    override fun savePendingSellback(stall: Stall) {
+        delegate.savePendingSellback(stall)
+        notify(stall.id.value)
+    }
+
+    override fun saveOpeningRoundGuildAward(stall: Stall, roundId: String) {
+        delegate.saveOpeningRoundGuildAward(stall, roundId)
+        notify(stall.id.value)
+    }
+
+    override fun onExternalStateCommit(id: StallId) {
+        delegate.onExternalStateCommit(id)
+        notify(id.value)
+    }
+
     override fun create(stall: Stall) {
         delegate.create(stall)
         notify(stall.id.value)
+    }
+
+    override fun deleteIfUnowned(id: StallId): StallRepository.DeleteResult {
+        val result = delegate.deleteIfUnowned(id)
+        if (result == StallRepository.DeleteResult.DELETED) notify(id.value)
+        return result
     }
 
     private fun notify(stallId: String) {

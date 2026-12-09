@@ -23,4 +23,21 @@ internal object InventoryTradeDelivery {
             if (added > 0) inventory.removeItem(item.clone().apply { amount = added })
         }
     }
+
+    /** Return only stock that we were able to reclaim from the buyer. */
+    fun restoreDelivered(source: Inventory, destination: Inventory, collectedItems: List<ItemStack>): Boolean {
+        var restored = true
+        for (item in collectedItems) {
+            val leftover = source.removeItem(item.clone()).values.sumOf { it.amount }
+            val reclaimed = item.amount - leftover
+            if (leftover > 0) restored = false
+            if (reclaimed <= 0) continue
+            val overflow = destination.addItem(item.clone().apply { amount = reclaimed })
+            if (overflow.isNotEmpty()) {
+                restored = false
+                source.addItem(*overflow.values.toTypedArray())
+            }
+        }
+        return restored
+    }
 }

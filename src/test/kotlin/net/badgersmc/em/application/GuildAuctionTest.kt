@@ -42,16 +42,30 @@ class GuildAuctionTest {
         setupEconomyAndService()
     }
 
+    @Test fun openingRoundAwardRecordsTheRoundWithTheGuildStall() {
+        auction = auction.copy(openingRoundId = "new-market")
+        val bid = AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId)
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, bid))
+
+        service.settleExpired()
+
+        verify(exactly = 1) {
+            stalls.saveOpeningRoundGuildAward(match { it.owner == OwnerRef.guild(guildId) }, "new-market")
+        }
+        verify(exactly = 0) { guilds.bankDeposit(any(), any()) }
+    }
+
     private fun setupEconomyAndService() {
         every { economy.withdraw(any(), any()) } returns true
         every { economy.deposit(any(), any()) } returns true
         every { limits.canClaim(any(), any(), any(), any()) } returns LimitResolutionService.ClaimDecision.Allowed
-        val ip = mockk<IpLimiter>(relaxed = true)
-        every { ip.acquireAuction(any(), any()) } returns IpLimiter.Attempt(true, null)
+        every { limits.canClaimForGuild(any(), any(), any()) } returns LimitResolutionService.ClaimDecision.Allowed
+        val ip = IpLimiter(EnthusiaMarketConfig())
         val offers = mockk<SellOfferRepository>(relaxed = true)
         every { offers.findByStall(any()) } returns null
         val shops = mockk<ShopRepository>(relaxed = true)
         every { shops.findByStall(any()) } returns emptyList()
+        stubAuctionTransactions(auctions, stalls)
         service = AuctionLifecycleService(auctions, stalls, economy, EnthusiaMarketConfig(), limits, offers,
             shops, regions, StallOwnershipCounter(stalls), ip, lang = mockk(relaxed = true), guildProvider = guilds)
     }
@@ -71,6 +85,53 @@ class GuildAuctionTest {
         service.placeBid(auction.id, AuctionLifecycleService.BidRequest(secondActor, 120, "ip", guildId))
         verify { guilds.bankWithdraw(guildId, 20) }
         verify(exactly = 0) { guilds.bankDeposit(any(), any()) }
+    }
+
+    @Test fun `different IPs cannot give one guild two leading bids`() {
+        val secondAuction = auction.copy(id = AuctionId("a2"), stallId = StallId("s2"))
+        every { auctions.findById(secondAuction.id) } returns secondAuction
+        every { auctions.hasOtherOpenGuildBid(guildId, secondAuction.id) } answers {
+            auction.state == AuctionState.OPEN && auction.highBid?.guildId == guildId
+        }
+        assertIs<AuctionResult.Success>(
+            service.placeBid(auction.id, AuctionLifecycleService.BidRequest(actor, 100, "first-ip", guildId))
+        )
+        val nextBid = AuctionLifecycleService.BidRequest(secondActor, 100, "second-ip", guildId)
+        assertEquals("Your guild is already leading another stall auction.",
+            assertIs<AuctionResult.Failure>(service.placeBid(secondAuction.id, nextBid)).reason)
+        verify(exactly = 1) { guilds.bankWithdraw(guildId, 100) }
+
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, actor, 120, "first-ip"))
+        assertIs<AuctionResult.Success>(service.placeBid(secondAuction.id, nextBid))
+    }
+
+    @Test fun `guild and personal bids still share the existing IP lock`() {
+        val secondAuction = auction.copy(id = AuctionId("a2"), stallId = StallId("s2"))
+        every { auctions.findById(secondAuction.id) } returns secondAuction
+        assertIs<AuctionResult.Success>(
+            service.placeBid(auction.id, AuctionLifecycleService.BidRequest(actor, 100, "shared", guildId))
+        )
+        val result = service.placeBid(secondAuction.id, secondActor, 100, "shared")
+        assertEquals("You already have an active bid on another auction.", assertIs<AuctionResult.Failure>(result).reason)
+        verify(exactly = 0) { economy.withdraw(any(), any()) }
+    }
+
+    @Test fun `opening round winner is blocked before charge and refunded if already leading at settlement`() {
+        auction = auction.copy(openingRoundId = "new-market")
+        val bid = AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId)
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, bid))
+        every { auctions.hasGuildOpeningRoundWin("new-market", guildId) } returns true
+
+        val secondAuction = auction.copy(id = AuctionId("a2"), stallId = StallId("s2"), highBid = null)
+        every { auctions.findById(secondAuction.id) } returns secondAuction
+        val result = service.placeBid(secondAuction.id, bid.copy(actor = secondActor, ip = "other-ip"))
+        assertEquals("Your guild has already won a stall in this opening round.",
+            assertIs<AuctionResult.Failure>(result).reason)
+        verify(exactly = 1) { guilds.bankWithdraw(guildId, 100) }
+
+        service.settleExpired()
+        verify(exactly = 1) { guilds.bankDeposit(guildId, 100) }
+        verify(exactly = 0) { stalls.saveOpeningRoundGuildAward(any(), any()) }
     }
 
     @Test fun `switching same actor from guild to personal refunds guild`() {
@@ -103,4 +164,48 @@ class GuildAuctionTest {
         assertIs<AuctionResult.Failure>(service.placeBid(auction.id, AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId)))
         verify(exactly = 0) { guilds.bankWithdraw(any(), any()) }
     }
+
+    @Test fun `a guild at its stall cap cannot bid and is never charged (REQ-399)`() {
+        every { guilds.extraGuildStalls(guildId) } returns 1
+        every { limits.canClaimForGuild(actor, 0, 1) } returns LimitResolutionService.ClaimDecision.Rejected.GuildCapReached(2)
+        val result = service.placeBid(auction.id, AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId))
+        assertEquals("Your guild already owns its stall limit (2)", assertIs<AuctionResult.Failure>(result).reason)
+        verify(exactly = 0) { guilds.bankWithdraw(any(), any()) }
+    }
+
+    @Test fun `personal stall owner may bid personally but a permitted teammate must place the guild bid`() {
+        every { stalls.all() } returns listOf(stall, personalStall(StallState.OWNED))
+        val request = AuctionLifecycleService.BidRequest(actor, 100, "owner-ip", guildId)
+        assertContains(assertIs<AuctionResult.Failure>(service.placeBid(auction.id, request)).reason, "personal stall")
+        verify(exactly = 0) { guilds.bankWithdraw(any(), any()) }
+
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, actor, 100, "owner-ip"))
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, request.copy(actor = secondActor, amount = 120, ip = "teammate-ip")))
+        verify { economy.withdraw(actor, 100) }
+        verify { guilds.bankWithdraw(guildId, 120) }
+    }
+
+    @Test fun `seller-owned auction still counts as a personal stall for guild bids`() {
+        every { stalls.all() } returns listOf(stall, personalStall(StallState.AUCTIONING))
+        val request = AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId)
+        assertIs<AuctionResult.Failure>(service.placeBid(auction.id, request))
+        verify(exactly = 0) { guilds.bankWithdraw(any(), any()) }
+    }
+
+    @Test fun `refunds a guild bid at settlement when its bidder acquired a personal stall`() {
+        val request = AuctionLifecycleService.BidRequest(actor, 100, "ip", guildId)
+        assertIs<AuctionResult.Success>(service.placeBid(auction.id, request))
+        every { stalls.all() } returns listOf(stall, personalStall(StallState.GRACE))
+
+        service.settleExpired()
+        service.settleExpired()
+
+        assertEquals(AuctionState.CLOSED, auction.state)
+        verify(exactly = 1) { guilds.bankDeposit(guildId, 100) }
+        verify(exactly = 0) { stalls.save(match { it.owner.type == OwnerType.GUILD }) }
+    }
+
+    private fun personalStall(state: StallState): Stall = stall.copy(
+        id = StallId("personal"), regionId = "personal", state = state, owner = OwnerRef.solo(actor),
+    )
 }

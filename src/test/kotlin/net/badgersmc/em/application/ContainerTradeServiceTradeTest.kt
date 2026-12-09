@@ -67,24 +67,6 @@ class ContainerTradeServiceTradeTest {
         rentTerms = RentTerms.formula(0.01)
     )
 
-    private fun buildService(
-        stallRepo: StallRepository = mockk(relaxed = true),
-        economy: EconomyProvider = mockk(relaxed = true),
-        guildProvider: GuildProvider? = null,
-        tradePolicy: GuildTradePolicyService? = null,
-        shopVault: ShopVaultService? = mockk(relaxed = true),
-        mockCostStack: ItemStack = mockk(relaxed = true),
-        mockContainer: Container? = mockk(relaxed = true),
-        hasAtLeast: InventoryPredicate = inventoryAlwaysHas,
-        canFit: InventoryPredicate = inventoryFitsWhenPositive,
-    ): ContainerTradeService = ContainerTradeServiceHarness(
-        stallRepo, economy, guildProvider, tradePolicy, shopVault,
-        mockItemStack = mockCostStack,
-        mockContainer = mockContainer,
-        hasAtLeast = hasAtLeast,
-        canFit = canFit,
-    )
-
     private fun mockOnlinePlayer(): Pair<Player, PlayerInventory> {
         val playerInv = mockk<PlayerInventory>(relaxed = true)
         val player = mockk<Player>(relaxed = true)
@@ -131,7 +113,7 @@ class ContainerTradeServiceTradeTest {
         every { costStack.amount } returns 3
 
         val vaultService = mockk<ShopVaultService>(relaxed = true)
-        val service = object : ContainerTradeService(stallRepo, mockk(relaxed = true), null, shopVault = vaultService) {
+        val service = object : ContainerTradeService(stallRepo, mockk(relaxed = true), null, shopVault = vaultService, shopRepository = mockk()) {
             override fun deserializeStack(base64: String): ItemStack? = costStack
             override fun getContainer(shop: Shop): Container? = container
             override fun inventoryHasAtLeast(inventory: Inventory, template: ItemStack, amount: Int) = true
@@ -161,7 +143,7 @@ class ContainerTradeServiceTradeTest {
         every { costStack.clone() } returns costStack
         val vault = mockk<ShopVaultService>()
         every { vault.deposit(any(), any(), any()) } throws IllegalStateException("database unavailable")
-        val service = buildService(stallRepo, shopVault = vault, mockCostStack = costStack, mockContainer = container)
+        val service = ContainerTradeServiceHarness(stallRepo, shopVault = vault, mockItemStack = costStack, mockContainer = container)
 
         assertIs<ContainerTradeResult.Failure>(service.executeTrade(shop, player.uniqueId))
         verify(atLeast = 2) { playerInv.addItem(any()) }
@@ -183,7 +165,7 @@ class ContainerTradeServiceTradeTest {
         mockkStatic(Bukkit::class)
         every { Bukkit.getPlayer(playerUuid) } returns player
 
-        val service = buildService(stallRepo = stallRepo, hasAtLeast = inventoryNeverHas)
+        val service = ContainerTradeServiceHarness(stallRepo = stallRepo, hasAtLeast = inventoryNeverHas, shopVault = mockk(relaxed = true))
         val result = service.executeTrade(shop, playerUuid)
         assertTrue(result is ContainerTradeResult.Failure)
         assertTrue((result as ContainerTradeResult.Failure).reason.contains("Out of stock", ignoreCase = true))
@@ -198,40 +180,48 @@ class ContainerTradeServiceTradeTest {
         mockOnlinePlayer()
         val (container, containerInv) = mockContainerPair()
 
-        val service = buildService(
+        val service = ContainerTradeServiceHarness(
             stallRepo = stallRepo,
             mockContainer = container,
-            hasAtLeast = inventoryFailsExcept(containerInv),
-        )
+            hasAtLeast = inventoryFailsExcept(containerInv), shopVault = mockk(relaxed = true))
         val result = service.executeTrade(shop, playerUuid)
         assertTrue(result is ContainerTradeResult.Failure)
         assertTrue((result as ContainerTradeResult.Failure).reason.contains("Out of stock", ignoreCase = true))
     }
 
     @Test
-    fun `solo shop ignores policy (factor unaffected)`() {
-        val shop = testShop(costAmount = 100)
-        val stallRepo = mockk<StallRepository>(relaxed = true)
-        every { stallRepo.findById(StallId("stall_01")) } returns sampleStall()
+    fun `personal shop without a matching policy still charges its base price`() =
+        assertPersonalShopPrice(1.0, 100L)
 
-        val policyService = mockk<GuildTradePolicyService>(relaxed = true)
+    @Test
+    fun `personal shop applies matching tariff at settlement`() =
+        assertPersonalShopPrice(1.3, 130L)
+
+    private fun assertPersonalShopPrice(factor: Double, charged: Long) {
+        val shop = testShop(costAmount = 100)
+        val stall = sampleStall()
+        val stallRepo = mockk<StallRepository>(relaxed = true)
+        every { stallRepo.findById(stall.id) } returns stall
+
+        val policyService = mockk<GuildTradePolicyService>()
+        every { policyService.stanceFor("stall:${stall.id.value}:${stall.owner.id}", playerUuid, shop.direction) } returns
+            GuildTradePolicyService.TradeStance.Allowed(factor)
         val economy = mockk<EconomyProvider>(relaxed = true)
         every { economy.balance(playerUuid) } returns 500L
-        every { economy.withdraw(playerUuid, 100L) } returns true
-        every { economy.deposit(ownerUuid, 100L) } returns true
+        every { economy.withdraw(playerUuid, charged) } returns true
+        every { economy.deposit(ownerUuid, charged) } returns true
 
         val (_, playerInv) = mockOnlinePlayer()
         every { Bukkit.getPluginManager() } returns mockk(relaxed = true)
         every { playerInv.addItem(any()) } returns hashMapOf()
         val (container, _) = mockContainerPair()
 
-        val service = buildService(stallRepo, economy, tradePolicy = policyService, mockContainer = container)
+        val service = ContainerTradeServiceHarness(stallRepo, economy, tradePolicy = policyService, mockContainer = container, shopVault = mockk(relaxed = true))
         val result = service.executeSell(shop, playerUuid)
 
         assertTrue(result is ContainerTradeResult.Success, "Expected Success but got $result")
-        verify { economy.withdraw(playerUuid, 100L) }
-        verify { economy.deposit(ownerUuid, 100L) }
-        io.mockk.verify(exactly = 0) { policyService.stanceFor(any(), any(), any()) }
+        verify { economy.withdraw(playerUuid, charged) }
+        verify { economy.deposit(ownerUuid, charged) }
     }
 
     @Test
@@ -244,7 +234,7 @@ class ContainerTradeServiceTradeTest {
         every { policyService.stanceFor(guildId.toString(), playerUuid, SignDirection.TRADE) } returns GuildTradePolicyService.TradeStance.Embargoed
         val (_, playerInv) = mockOnlinePlayer()
         val (container, containerInv) = mockContainerPair()
-        val result = buildService(stallRepo, tradePolicy = policyService, mockContainer = container).executeTrade(shop, playerUuid)
+        val result = ContainerTradeServiceHarness(stallRepo, tradePolicy = policyService, mockContainer = container, shopVault = mockk(relaxed = true)).executeTrade(shop, playerUuid)
         assertTrue(result is ContainerTradeResult.Failure, "Expected Failure but got $result")
         assertTrue((result as ContainerTradeResult.Failure).reason.contains("embargoed", ignoreCase = true))
         verify(exactly = 0) { playerInv.removeItem(any()) }
@@ -283,7 +273,7 @@ class ContainerTradeServiceTradeTest {
 
         val vaultService = mockk<ShopVaultService>(relaxed = true)
 
-        val service = object : ContainerTradeService(stallRepo, mockk(relaxed = true), null, shopVault = vaultService) {
+        val service = object : ContainerTradeService(stallRepo, mockk(relaxed = true), null, shopVault = vaultService, shopRepository = mockk()) {
             override fun deserializeStack(base64: String): ItemStack? =
                 if (base64 == "costBase64") costStack else mockk(relaxed = true)
             override fun getContainer(shop: Shop): Container? = container

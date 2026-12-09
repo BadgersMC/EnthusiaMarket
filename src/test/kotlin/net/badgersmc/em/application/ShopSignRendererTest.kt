@@ -12,6 +12,20 @@ class ShopSignRendererTest {
     private val plain = PlainTextComponentSerializer.plainText()
     private val r = ShopSignRenderer()
 
+    @Test fun `enchanted book names and levels fit common signs`() {
+        for ((name, suffix) in listOf("Unbreaking" to " III", "Protection" to " IV", "Silk Touch" to "")) {
+            val lines = r.lines(SignDirection.SELL, "enchanted_book", 1, "15",
+                enchantedBook = ShopSignRenderer.EnchantedBookLabel(name, suffix))
+            assertEquals("1x $name$suffix", plain.serialize(lines[1]))
+        }
+    }
+
+    @Test fun `long enchanted book names keep their level and additional count`() {
+        val lines = r.lines(SignDirection.SELL, "enchanted_book", 1, "15",
+            enchantedBook = ShopSignRenderer.EnchantedBookLabel("Bane of Arthropods", " V +2"))
+        assertEquals("1x Bane of… V +2", plain.serialize(lines[1]))
+    }
+
     @Test fun `sell sign renders the four lines`() {
         val lines = r.lines(SignDirection.SELL, "diamond", 5, "100")
         assertEquals("[SELL]", plain.serialize(lines[0]))
@@ -35,7 +49,6 @@ class ShopSignRendererTest {
     @Test fun `custom display name shown on sign line 1`() {
         val customName = Component.text("Legendary Sword", NamedTextColor.GOLD)
         val lines = r.lines(SignDirection.SELL, "diamond_sword", 1, "500", displayName = customName)
-        // "Legendary Sword" is 15 chars → truncated to 11 + "…"
         assertEquals("1x Legendary S…", plain.serialize(lines[1]))
         val childColor = lines[1].children().firstOrNull()?.color()
         assertEquals(NamedTextColor.GOLD, childColor)
@@ -44,7 +57,7 @@ class ShopSignRendererTest {
     @Test fun `long custom name truncated with ellipsis preserving color`() {
         val customName = Component.text("Super Long Epic Diamond Sword of Doom", NamedTextColor.RED)
         val lines = r.lines(SignDirection.SELL, "diamond_sword", 1, "500", displayName = customName)
-        assertEquals("1x Super Long …", plain.serialize(lines[1]))
+        assertEquals("1x Super Long…", plain.serialize(lines[1]))
         val childColor = lines[1].children().firstOrNull()?.color()
         assertEquals(NamedTextColor.RED, childColor)
     }
@@ -56,7 +69,7 @@ class ShopSignRendererTest {
 
     @Test fun `long material name truncated`() {
         val lines = r.lines(SignDirection.SELL, "netherite_ingot", 1, "1000")
-        assertEquals("1x netherite_i…", plain.serialize(lines[1]))
+        assertEquals("1x netherite i…", plain.serialize(lines[1]))
     }
 
     @Test fun `MiniMessage gradient display name preserved on sign`() {
@@ -99,5 +112,28 @@ class ShopSignRendererTest {
         val lines = r.lines(SignDirection.SELL, "diamond_helmet", 1, "120", displayName = plainName)
         assertEquals("1x † GOD †", plain.serialize(lines[1]))
         // Should remain as-is — not get re-parsed (no MiniMessage tags detected)
+    }
+
+    @Test fun `blank custom names fall back to the listed material in every shop direction`() {
+        for (direction in SignDirection.entries) {
+            for (customName in listOf(Component.empty(), Component.text(" \n\u200B "))) {
+                val lines = r.lines(direction, "pale_moss_block", 64, "10", customName)
+                assertEquals("64x pale moss b…", plain.serialize(lines[1]))
+                assertEquals("10", plain.serialize(lines[2]))
+            }
+        }
+    }
+
+    @Test fun `similar materials retain the start of the distinguishing word`() {
+        val lines = r.lines(SignDirection.SELL, "pale_moss_carpet", 64, "10")
+        assertEquals("64x pale moss c…", plain.serialize(lines[1]))
+    }
+
+    @Test fun `wide bold names leave room for the full quantity prefix`() {
+        val customName = Component.text("WWWWWWWWWWW").decorate(
+            net.kyori.adventure.text.format.TextDecoration.BOLD,
+        )
+        val lines = r.lines(SignDirection.SELL, "pale_moss_block", 64, "10", customName)
+        assertEquals("64x WWWWWWWW…", plain.serialize(lines[1]))
     }
 }

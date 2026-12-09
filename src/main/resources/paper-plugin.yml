@@ -9,6 +9,10 @@ api-version: '26.2'
 
 dependencies:
   server:
+    packetevents:
+      load: BEFORE
+      required: false
+      join-classpath: true
     LumaGuilds:
       # Guilds already enables in STARTUP. Ordering it before POSTWORLD Market
       # closes Staff -> Market -> Guilds -> Staff; keep the required classpath only.
@@ -36,6 +40,10 @@ dependencies:
       required: false
       join-classpath: true
     Geyser-Spigot:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    FancyNpcs:
       load: BEFORE
       required: false
       join-classpath: true
@@ -85,6 +93,11 @@ permissions:
     - enthusiamarket.admin.bypasslimit
     - enthusiamarket.admin.shop
     - enthusiamarket.admin.websync
+    - enthusiamarket.admin.region
+    - enthusiamarket.admin.signprices
+  enthusiamarket.staff.inspect:
+    default: false
+    description: Inspect stall chest and barrel snapshots and record a server audit entry
   enthusiamarket.admin.bypasslimit:
     default: op
     description: Bypass all stall-ownership limits
@@ -113,6 +126,12 @@ permissions:
   enthusiamarket.admin.websync:
     default: op
     description: Manage website synchronization
+  enthusiamarket.admin.region:
+    default: op
+    description: Create, edit, and delete unowned WorldGuard stall regions
+  enthusiamarket.admin.signprices:
+    default: op
+    description: Import complete stall purchase-price sheets
   enthusiamarket.auction.bid:
     default: true
     description: Bid in an auction
@@ -132,9 +151,8 @@ permissions:
     default: op
     description: Use Bedrock forms
   enthusiamarket.guild.policy:
-    default: op
-    description: Open /em guild policy to manage guild tariffs/embargoes (MANAGE_SHOPS
-      still required in-guild)
+    default: true
+    description: Manage tariffs and embargoes for your personal stall or authorized guild
   enthusiamarket.player:
     default: true
     description: Player-facing commands
@@ -204,6 +222,9 @@ permissions:
   enthusiamarket.stall.rent:
     default: true
     description: Rent a stall
+  enthusiamarket.stall.convert:
+    description: Convert a stall between personal and guild ownership
+    default: true
   enthusiamarket.stall.sellback:
     default: true
     description: Voluntarily relinquish a stall

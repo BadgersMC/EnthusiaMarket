@@ -2,6 +2,8 @@ package net.badgersmc.em.infrastructure.listeners
 
 import net.badgersmc.em.application.ItemStackMatch
 import net.badgersmc.em.application.ItemStackSerializer
+import net.badgersmc.em.application.ShopSignRenderer
+import net.badgersmc.em.interaction.linesForItem
 import net.badgersmc.em.domain.shop.Shop
 import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.domain.shop.SignDirection
@@ -42,6 +44,7 @@ class ContainerStockListener(
     /** shopId → last-persisted raw stock (dedup: skip sign update if unchanged). */
     private val lastRawStock: MutableMap<Long, Int> = mutableMapOf()
     private val lastRenderedShop: MutableMap<Long, Shop> = mutableMapOf()
+    private val signRenderer = ShopSignRenderer()
     private var previouslyDepletedShops: MutableSet<Long> = mutableSetOf()
 
     private val log = Logger.getLogger(ContainerStockListener::class.java.name)
@@ -180,7 +183,7 @@ class ContainerStockListener(
 
     private fun rawStockOf(inventory: Inventory, shop: Shop): Int {
         val sellStack = ItemStackSerializer.deserialize(shop.sellItem) ?: return 0
-        return ItemStackMatch.countSimilar(inventory, sellStack)
+        return ItemStackMatch.countStock(inventory, sellStack)
     }
 
     /** The shop's sign block state, or null if the sign chunk isn't loaded.
@@ -201,10 +204,8 @@ class ContainerStockListener(
             val costItem = ItemStackSerializer.deserialize(shop.costItem)
             "${shop.costAmount} ${costItem?.type?.name?.lowercase() ?: "item"}"
         } else shop.costAmount.toString()
-        net.badgersmc.em.application.ShopSignRenderer().lines(
-            shop.direction, item?.type?.name?.lowercase() ?: "item", shop.sellAmount, cost,
-            item?.itemMeta?.displayName(),
-        ).take(3).forEachIndexed { index, line -> state.line(index, line) }
+        signRenderer.linesForItem(shop.direction, item, shop.sellAmount, cost, fallback = "item")
+            .take(3).forEachIndexed { index, line -> state.line(index, line) }
         state.line(3, lang.msg("container_sign.stock_line", "trades" to trades))
         // Red header when SELL shop is out of stock
         if (shop.direction == SignDirection.SELL) {

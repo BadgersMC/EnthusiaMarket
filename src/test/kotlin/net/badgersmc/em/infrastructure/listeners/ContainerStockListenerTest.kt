@@ -31,6 +31,33 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ContainerStockListenerTest {
+    @Test fun `refresh labels existing enchanted book signs from the saved listing`() {
+        val book = ItemStack(Material.ENCHANTED_BOOK)
+        val meta = book.itemMeta as org.bukkit.inventory.meta.EnchantmentStorageMeta
+        meta.addStoredEnchant(org.bukkit.enchantments.Enchantment.MENDING, 1, true)
+        book.itemMeta = meta
+        var stored = shop().copy(sellItem = ItemStackSerializer.serialize(book))
+        val repo = mockk<ShopRepository>(relaxed = true)
+        every { repo.all() } answers { listOf(stored) }
+        val sign = mockWorld(arrayOf(book))
+        val names = mutableListOf<Component>()
+        every { sign.line(1, capture(names)) } returns Unit
+        val listener = ContainerStockListener(repo, mockk(relaxed = true))
+
+        listener.refreshBatch()
+        meta.addStoredEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 3, true)
+        meta.addStoredEnchant(org.bukkit.enchantments.Enchantment.SILK_TOUCH, 1, true)
+        book.itemMeta = meta
+        stored = stored.copy(sellItem = ItemStackSerializer.serialize(book))
+        listener.refreshBatch()
+
+        val plain = PlainTextComponentSerializer.plainText()
+        assertEquals(listOf("1x Mending", "1x Mending +2"), names.map(plain::serialize))
+        verify(exactly = 2) { sign.line(2, any<Component>()) }
+        verify(exactly = 2) { sign.line(3, any<Component>()) }
+    }
+
+
     @Test fun `saved price edit from 3 to 5 reaches sign through timer with unchanged stock`() {
         var stored = shop().copy(costAmount = 3)
         val repo = mockk<ShopRepository>(relaxed = true)

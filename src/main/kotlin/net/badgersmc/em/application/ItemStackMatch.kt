@@ -1,5 +1,7 @@
 package net.badgersmc.em.application
 
+import io.papermc.paper.datacomponent.DataComponentTypes.REPAIR_COST
+import org.bukkit.Tag
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.Damageable
@@ -39,7 +41,7 @@ object ItemStackMatch {
 
     /** Counts inventory items matching [template] via [ItemStack.isSimilar],
      *  which compares material, damage, and ItemMeta (enchantments, name, lore)
-     *  but ignores repair cost. Also normalises Damage tags: freshly crafted
+     *  including repair cost. Also normalises Damage tags: freshly crafted
      *  items lack a Damage tag (null in CraftMetaItem) while anvil-combined
      *  items carry an explicit Damage:0 — [isSimilar] treats null != 0 and
      *  rejects them as non-matching even when both are undamaged. */
@@ -47,6 +49,36 @@ object ItemStackMatch {
         inventory.storageContents.filterNotNull()
             .filter { isSimilarIgnoringDamageNullZero(it, template) }
             .sumOf { it.amount }
+
+    /** Counts the advertised units available to leave a shop container. */
+    internal fun countStock(inventory: Inventory, template: ItemStack): Int {
+        val matches = stockMatcher(template)
+        return inventory.storageContents.filterNotNull().filter(matches).sumOf { it.amount }
+    }
+
+    internal fun hasStockVariants(template: ItemStack): Boolean =
+        PotionShulkerStock.isShulker(template) || isPlayerArmor(template)
+
+    internal fun stockMatcher(template: ItemStack): (ItemStack) -> Boolean = when {
+        PotionShulkerStock.isShulker(template) -> {
+            val expected by lazy(LazyThreadSafetyMode.NONE) { PotionShulkerStock.describe(template) }
+            val matches: (ItemStack) -> Boolean = { candidate ->
+                candidate.type == template.type && (isSimilarIgnoringDamageNullZero(candidate, template) ||
+                    expected?.let { it == PotionShulkerStock.describe(candidate) } == true)
+            }
+            matches
+        }
+        isPlayerArmor(template) -> { candidate ->
+            candidate.type == template.type && (isSimilarIgnoringDamageNullZero(candidate, template) ||
+                candidate.matchesWithoutData(template, ignoredArmorStockComponents, true))
+        }
+        else -> { candidate -> isSimilarIgnoringDamageNullZero(candidate, template) }
+    }
+
+    private fun isPlayerArmor(item: ItemStack): Boolean =
+        item.type?.let { Tag.ITEMS_TRIMMABLE_ARMOR.isTagged(it) } == true
+
+    private val ignoredArmorStockComponents = setOf(REPAIR_COST)
 
     fun containsAtLeast(inventory: Inventory, template: ItemStack, amount: Int): Boolean =
         countIn(inventory, template) >= amount

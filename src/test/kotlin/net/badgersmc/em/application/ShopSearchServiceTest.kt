@@ -1,10 +1,13 @@
 package net.badgersmc.em.application
 
 import org.bukkit.Material
+import net.kyori.adventure.text.Component
 import org.bukkit.block.ShulkerBox
+import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.BlockStateMeta
 import org.bukkit.inventory.meta.BundleMeta
+import org.bukkit.inventory.meta.EnchantmentStorageMeta
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -53,6 +56,48 @@ class ShopSearchServiceTest {
         assertTrue(match?.material == Material.BLUE_SHULKER_BOX)
         assertTrue(match?.nested == true)
         assertTrue(svc.findMatch(false, bundle, "shulker_box") == null)
+    }
+
+    @Test fun `finds stored enchantments with optional exact levels`() {
+        val book = ItemStack(Material.ENCHANTED_BOOK)
+        val meta = book.itemMeta as EnchantmentStorageMeta
+        meta.addStoredEnchant(Enchantment.SHARPNESS, 5, false)
+        meta.addStoredEnchant(Enchantment.MENDING, 1, false)
+        meta.addStoredEnchant(Enchantment.FIRE_ASPECT, 2, false)
+        meta.addStoredEnchant(Enchantment.VANISHING_CURSE, 1, false)
+        book.itemMeta = meta
+
+        for (query in listOf("Mending", "Sharpness V", "sharpness 5", "enchant:minecraft:sharpness V",
+            "Fire Aspect II", "fire_aspect 2", "Curse of Vanishing", "item:enchanted_book")) {
+            assertEquals(Material.ENCHANTED_BOOK, svc.findMatch(true, book, query)?.material, query)
+        }
+        for (query in listOf("Sharpness IV", "Sharpness 0", "Sharpness IIII", "enchant:fire_aspect 3", "Fortune")) {
+            assertEquals(null, svc.findMatch(true, book, query), query)
+        }
+        assertEquals(null, svc.findMatch(false, book, "Mending"))
+        assertEquals(null, svc.tickerMaterial("Sharpness V"))
+        assertEquals(Material.ENCHANTED_BOOK, svc.tickerMaterial("item:enchanted_book"))
+    }
+
+    @Test fun `finds a nested book and excludes gear and misleading names`() {
+        val book = ItemStack(Material.ENCHANTED_BOOK)
+        val bookMeta = book.itemMeta as EnchantmentStorageMeta
+        bookMeta.addStoredEnchant(Enchantment.MENDING, 1, false)
+        book.itemMeta = bookMeta
+        val bundle = ItemStack(Material.BUNDLE)
+        val bundleMeta = bundle.itemMeta as BundleMeta
+        bundleMeta.addItem(book)
+        bundle.itemMeta = bundleMeta
+        assertEquals(ShopSearchService.Match(Material.ENCHANTED_BOOK, true), svc.findMatch(true, bundle, "Mending"))
+
+        val sword = ItemStack(Material.DIAMOND_SWORD)
+        sword.addEnchantment(Enchantment.MENDING, 1)
+        assertEquals(null, svc.findMatch(true, sword, "Mending"))
+        val emptyBook = ItemStack(Material.ENCHANTED_BOOK)
+        val emptyMeta = emptyBook.itemMeta
+        emptyMeta.customName(Component.text("Mending"))
+        emptyBook.itemMeta = emptyMeta
+        assertEquals(null, svc.findMatch(true, emptyBook, "Mending"))
     }
 
     @BeforeEach fun setUp() { MockBukkit.mock() }

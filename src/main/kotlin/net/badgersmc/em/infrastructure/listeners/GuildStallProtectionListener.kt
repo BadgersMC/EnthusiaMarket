@@ -6,6 +6,7 @@ import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.stall.OwnerType
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallRepository
+import net.badgersmc.em.infrastructure.worldguard.StallRegionComponentId
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 import org.bukkit.block.Container
@@ -34,7 +35,7 @@ open class GuildStallProtectionListener(
         val world = location.world ?: return emptyList()
         val manager = WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world)) ?: return emptyList()
         return manager.getApplicableRegions(BukkitAdapter.asBlockVector(location)).mapNotNull {
-            stalls.findByRegion(world.name, it.id)
+            stalls.findByRegion(world.name, StallRegionComponentId.root(it.id))
         }.filter { it.owner.type == OwnerType.GUILD }
     }
 
@@ -88,7 +89,9 @@ open class GuildStallProtectionListener(
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     fun onPlace(event: BlockPlaceEvent) {
-        if (!allowed(event.player, listOf(event.block.location), GuildProvider.GuildPermission.EDIT_SHOP_STOCK, false)) event.isCancelled = true
+        val affected = if (event is org.bukkit.event.block.BlockMultiPlaceEvent)
+            event.replacedBlockStates.map { it.location } else listOf(event.block.location)
+        if (!allowed(event.player, affected, GuildProvider.GuildPermission.EDIT_SHOP_STOCK, false)) event.isCancelled = true
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Covered editable stall floors</title>
+<style>
+:root{color-scheme:dark;font:17px system-ui;color:#fff5db;background:#211a17}main{max-width:39rem;margin:auto;padding:24px}h1{color:#ffda75}fieldset{border:1px solid #89693d;padding:16px;margin:1rem 0}label{display:inline-flex;align-items:center;min-height:44px;margin-right:12px}input{margin-right:7px}.grid{display:grid;grid-template-columns:repeat(5,minmax(42px,1fr));gap:4px;max-width:24rem}.tile{display:grid;place-items:center;min-height:46px;border:1px solid #8d7350;background:#302923;border-radius:4px}.selected{background:#6c490e;border:2px solid #ffd364}.covered{font-weight:bold}.lower{background:#292522;color:#c5b8aa}output{display:block;margin-top:1rem}
+</style>
+<main>
+<h1>Covered editable stall floors</h1>
+<p>Interactive simulation. Gold squares are the marked floor below the stall's saved interior. A furnishing can sit above a gold square.</p>
+<fieldset><legend>Floor preview</legend>
+<label><input id="furnished" type="checkbox" checked> Furnish the stall</label>
+<label><input id="below" type="checkbox"> Show layer below</label>
+</fieldset>
+<div id="grid" class="grid" aria-label="Floor preview"></div>
+<output id="status" aria-live="polite"></output>
+</main>
+<script>
+const furnished = document.getElementById('furnished');
+const below = document.getElementById('below');
+const grid = document.getElementById('grid');
+const status = document.getElementById('status');
+function render() {
+  grid.replaceChildren();
+  for (let index = 0; index < 20; index++) {
+    const tile = document.createElement('div');
+    const inside = index % 5 < 4;
+    const covered = furnished.checked && [1, 6, 7].includes(index);
+    tile.className = 'tile' + (below.checked ? ' lower' : inside ? ' selected' : '') + (covered ? ' covered' : '');
+    tile.textContent = below.checked ? '×' : covered ? '▣' : inside ? '✓' : '×';
+    tile.title = below.checked || !inside ? 'Protected' : covered ? 'Editable floor, furnished above' : 'Editable floor';
+    grid.append(tile);
+  }
+  status.textContent = below.checked ? 'The layer below is protected.' :
+    furnished.checked ? '16 floor tiles are editable, including 3 underneath furnishings.' :
+    '16 floor tiles are editable. The neighboring column is protected.';
+}
+furnished.onchange = below.onchange = render;
+render();
+</script>
+</html>

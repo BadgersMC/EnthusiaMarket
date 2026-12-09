@@ -3,6 +3,7 @@ package net.badgersmc.em.infrastructure.listeners
 import net.badgersmc.em.application.GuildTradePolicyService
 import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.guild.PolicyKind
+import net.badgersmc.em.domain.guild.tradePolicyScope
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.ports.RegionProvider
 import net.badgersmc.em.domain.stall.OwnerType
@@ -54,9 +55,11 @@ class GuildShopPolicyEntryListener(
 
     /** The warning to show a player standing in [region], or null if none applies. */
     internal fun warningFor(world: String, region: String, playerUuid: UUID): TextComponent? {
-        val stall = stalls.findByRegion(world, region)?.takeIf { it.owner.type == OwnerType.GUILD } ?: return null
-        val policy = policyService.policyToward(stall.owner.id, playerUuid) ?: return null
-        return messageFor(policy, name(stall.owner.id))
+        val stall = stalls.findByRegion(world, region) ?: return null
+        val scope = stall.tradePolicyScope() ?: return null
+        val policy = policyService.policyToward(scope, playerUuid) ?: return null
+        val label = if (stall.owner.type == OwnerType.SOLO) stall.id.value else name(stall.owner.id)
+        return messageFor(policy, label)
     }
 
     private fun messageFor(policy: net.badgersmc.em.domain.guild.GuildTradePolicy, ownerName: String): TextComponent =

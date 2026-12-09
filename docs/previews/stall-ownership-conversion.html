@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market stall conversion preview</title>
+<style>
+:root{color-scheme:dark;font:1rem/1.55 system-ui,sans-serif;color:#fff6e0;background:#171510}
+*{box-sizing:border-box}
+main{width:min(100% - 2rem,42rem);margin:clamp(1.5rem,6vw,4rem) auto}
+h1{font-size:clamp(1.55rem,5vw,2.35rem);line-height:1.2;margin:0 0 1rem}
+p{margin:.55rem 0}
+.note{color:#cbc0aa;margin-bottom:1.25rem}
+.actions{display:flex;gap:.65rem;flex-wrap:wrap;margin:.9rem 0}
+button{min-height:44px;padding:.6rem .83rem;background:#292319;border:1px solid #786743;color:#fff6e0;border-radius:.45rem;font:inherit;cursor:pointer}
+button:hover,[aria-pressed=true]{border-color:#ffcf1f}
+button:focus-visible{outline:2px solid #ffcf1f;outline-offset:3px}
+#chat{min-height:13rem;border:1px solid #786743;border-radius:.6rem;padding:1rem;background:#0f0e0b;overflow-wrap:anywhere}
+#confirm{color:#ffcf1f;max-width:100%;text-align:left;overflow-wrap:anywhere}
+#status{color:#b4f0ad}
+#status.denied{color:#ffd0c6}
+code{overflow-wrap:anywhere}
+</style>
+<main>
+  <h1>Stall ownership conversion</h1>
+  <p class="note">Interactive simulation of Market chat. Commands here use sample players and a sample stall.</p>
+  <div class="actions" aria-label="Ownership direction">
+    <button type="button" data-direction="guild" aria-pressed="true">Personal to guild</button>
+    <button type="button" data-direction="personal" aria-pressed="false">Guild to personal</button>
+  </div>
+  <div class="actions" aria-label="Choose a validation outcome">
+    <button type="button" id="prepaid" aria-pressed="false">Prepaid rent</button>
+    <button type="button" id="cooldown" aria-pressed="false">Conversion cooldown</button>
+    <button type="button" id="sellback" aria-pressed="false">Sellback after conversion</button>
+    <button type="button" id="member" aria-pressed="false">Guild member without leader access</button>
+  </div>
+  <section id="chat" aria-label="Simulated Minecraft chat">
+    <p><code>/em stall convert stall4</code></p>
+    <p id="message"></p>
+    <button type="button" id="confirm">/em stall convert confirm stall4 <span>(confirm within 30 seconds)</span></button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<script>
+const directions = [...document.querySelectorAll('[data-direction]')];
+const prepaid = document.querySelector('#prepaid');
+const cooldown = document.querySelector('#cooldown');
+const sellback = document.querySelector('#sellback');
+const member = document.querySelector('#member');
+const message = document.querySelector('#message');
+const confirm = document.querySelector('#confirm');
+const status = document.querySelector('#status');
+let direction = 'guild';
+let scenario = 'ready';
+const owner = () => direction === 'guild' ? 'Example Guild' : 'Alex';
+function render() {
+  directions.forEach(button => button.setAttribute('aria-pressed', button.dataset.direction === direction));
+  prepaid.setAttribute('aria-pressed', scenario === 'prepaid');
+  cooldown.setAttribute('aria-pressed', scenario === 'cooldown');
+  sellback.setAttribute('aria-pressed', scenario === 'sellback');
+  member.setAttribute('aria-pressed', scenario === 'member');
+  status.textContent = '';
+  const canConvert = scenario === 'ready' || scenario === 'prepaid';
+  status.className = scenario === 'cooldown' || scenario === 'member' ? 'denied' : '';
+  message.textContent = canConvert
+    ? '[Market] Transfer stall4 to ' + owner() + ' for free. Your shops, stock, and paid rent stay. Stall and shop access will follow the new owner.'
+    : '';
+  if (scenario === 'prepaid') {
+    status.textContent = 'Example: the three prepaid days stay on stall4. Future renewals are paid by ' + (direction === 'guild' ? 'the guild bank.' : 'Alex.');
+  }
+  if (scenario === 'cooldown') {
+    status.textContent = '[Market] This stall can convert again at Dec 7, 2026 at 5:00 PM UTC.';
+  }
+  if (scenario === 'sellback') {
+    message.textContent = '[Market] Unused prepaid rent will be returned to the player or guild bank that paid for it.';
+    status.textContent = '[Market] stall4 released and 1 shop(s) removed. Refunds totaling 150 Raw Gold are queued for the original payers.';
+  }
+  if (scenario === 'member') {
+    status.textContent = "[Market] Only the personal owner with guild shop permissions, or the owning guild's leader, can convert this stall.";
+  }
+  confirm.hidden = !canConvert;
+}
+directions.forEach(button => button.addEventListener('click', () => {
+  direction = button.dataset.direction;
+  scenario = 'ready';
+  render();
+}));
+prepaid.addEventListener('click', () => {
+  scenario = scenario === 'prepaid' ? 'ready' : 'prepaid';
+  render();
+});
+cooldown.addEventListener('click', () => {
+  scenario = scenario === 'cooldown' ? 'ready' : 'cooldown';
+  render();
+});
+sellback.addEventListener('click', () => {
+  scenario = scenario === 'sellback' ? 'ready' : 'sellback';
+  render();
+});
+member.addEventListener('click', () => {
+  direction = 'personal';
+  scenario = scenario === 'member' ? 'ready' : 'member';
+  render();
+});
+confirm.addEventListener('click', () => {
+  status.textContent = '[Market] stall4 is now owned by ' + owner() + '.';
+  confirm.hidden = true;
+});
+render();
+</script>
+</html>

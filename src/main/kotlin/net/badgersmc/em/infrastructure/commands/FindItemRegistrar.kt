@@ -2,11 +2,12 @@ package net.badgersmc.em.infrastructure.commands
 
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.RequiredArgumentBuilder
+import com.mojang.brigadier.suggestion.SuggestionProvider
 import com.mojang.brigadier.tree.LiteralCommandNode
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
-import net.badgersmc.em.application.MaterialSuggestions
+import net.badgersmc.em.application.MarketSearchQuery
 import net.badgersmc.em.application.PriceTickerService
 import net.badgersmc.em.application.ShopSearchService
 import net.badgersmc.em.application.ItemStackSerializer
@@ -21,12 +22,12 @@ import org.bukkit.plugin.Plugin
 
 /**
  * Registers `/finditem <query>` as a top-level Paper Brigadier command with
- * item-material tab completion.  Bypasses Nexus because its @Subcommand
+ * shared search tab completion.  Bypasses Nexus because its @Subcommand
  * annotation does not support empty subcommand names.
  */
 object FindItemRegistrar {
 
-    fun register(plugin: Plugin, itemNames: List<String>, nexus: net.badgersmc.nexus.core.NexusContext) {
+    fun register(plugin: Plugin, suggestions: SuggestionProvider<CommandSourceStack>, nexus: net.badgersmc.nexus.core.NexusContext) {
         plugin.lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             val shopRepo = nexus.getBean(ShopRepository::class)
             val transactions = nexus.getBean(ShopTransactionRepository::class)
@@ -34,28 +35,23 @@ object FindItemRegistrar {
             val lang = nexus.getBean(LangService::class)
             val searchService = nexus.getBean(ShopSearchService::class)
 
-            val itemProvider = com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> { _, builder ->
-                MaterialSuggestions.matching(itemNames, builder.remaining)
-                    .forEach(builder::suggest)
-                builder.buildFuture()
-            }
-
             val node: LiteralCommandNode<CommandSourceStack> = Commands.literal("finditem")
                 .requires { src -> src.sender.hasPermission("enthusiamarket.shop.use") }
                 .then(
                     RequiredArgumentBuilder.argument<CommandSourceStack, String>("query", MarketSearchArgumentRegistration.argumentType())
-                        .suggests(itemProvider)
+                        .suggests(suggestions)
                         .executes { ctx ->
                             val query = StringArgumentType.getString(ctx, "query")
                             val sender = ctx.source.sender
                             val player = sender as? Player ?: run {
-                                sender.sendRichMessage("<red>Players only")
+                                sender.sendRichMessage("<#FFD0C6>Players only")
                                 return@executes 0
                             }
                             // Offload DB queries off the main thread; open the GUI
                             // back on the server thread (REQ-605 sync requirement).
                             Bukkit.getScheduler().runTaskAsynchronously(plugin) { _ ->
-                                if (net.badgersmc.em.application.MarketSearchQuery.parse(query) == null) {
+                                val parsed = MarketSearchQuery.parse(query)
+                                if (parsed == null) {
                                     Bukkit.getScheduler().runTask(plugin) { _ ->
                                         player.sendMessage(lang.msg("shop.cmd.search.unknown_item", "query" to query))
                                     }
@@ -63,13 +59,13 @@ object FindItemRegistrar {
                                 }
                                 // Nested container metadata is inspected on the server thread.
                                 val candidates = shopRepo.all().filter { it.searchEnabled }
-                                val ticker = searchService.tickerMaterial(query)?.let {
+                                val ticker = searchService.tickerMaterial(parsed)?.let {
                                     PriceTickerService.compute(it.name, transactions)
                                 }
                                 Bukkit.getScheduler().runTask(plugin) { _ ->
                                     val results = candidates.mapNotNull { shop ->
                                         val soldItem = ItemStackSerializer.deserialize(shop.sellItem) ?: return@mapNotNull null
-                                        searchService.findMatch(shop.searchEnabled, soldItem, query)?.let {
+                                        searchService.findMatch(shop.searchEnabled, soldItem, parsed)?.let {
                                             SearchResultsMenu.Result(shop, it.material, it.nested)
                                         }
                                     }

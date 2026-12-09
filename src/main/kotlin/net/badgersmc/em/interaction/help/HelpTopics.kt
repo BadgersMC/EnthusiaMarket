@@ -24,6 +24,7 @@ object HelpTopics {
                 HelpCommandEntry("/em stall members list <stallId>", "List members of your stall.", "/em stall members list "),
                 HelpCommandEntry("/em stall offer <stallId> <price>", "List your stall for a fixed-price sale.", "/em stall offer "),
                 HelpCommandEntry("/em stall buy <stallId>", "Buy the selected stall's sell offer.", "/em stall buy "),
+                HelpCommandEntry("/em stall convert <stallId>", "Change between personal and guild ownership while keeping your shops.", "/em stall convert "),
                 HelpCommandEntry("/em sellback <stallId>", "Preview a sellback refund before confirming.", "/em sellback "),
                 HelpCommandEntry("/em sellback confirm <stallId>", "Confirm the quoted sellback within its confirmation window.", "/em sellback confirm "),
             ),
@@ -99,10 +100,10 @@ object HelpTopics {
             displayName = "Auctions",
             summary = "Bid on stalls up for auction, or put your own stall on the auction block.",
             commands = listOf(
-                HelpCommandEntry("/em bid <auctionId> <amount>", "Bid on the selected auction; use its auction ID, not the stall ID.", "/em bid "),
+                HelpCommandEntry("/em bid <stall> <amount>", "Bid on an open auction by stall name.", "/em bid "),
                 HelpCommandEntry("/em auctions", "Browse all active auctions.", "/em auctions"),
                 HelpCommandEntry("/em auction start <stallId> <bid> [duration]", "Start a single-stall auction (admin).", "/em auction start "),
-                HelpCommandEntry("/em auction startall <bid> [duration]", "Mass-auction all unowned stalls (admin).", "/em auction startall "),
+                HelpCommandEntry("/em auction startall <bid> [duration] [batchSize]", "Auction unowned stalls; optionally limit each run to a batch size (admin).", "/em auction startall "),
                 HelpCommandEntry("/em auction cancel <id>", "Cancel an auction (admin).", "/em auction cancel "),
             ),
         ),
@@ -111,7 +112,7 @@ object HelpTopics {
             displayName = "Guild Stalls",
             summary = "Guild-owned stalls with member access and trade policies.",
             commands = listOf(
-                HelpCommandEntry("/em guild policy", "Manage guild trade policies (tariffs, embargoes).", "/em guild policy"),
+                HelpCommandEntry("/em guild policy", "Manage tariffs and embargoes for your personal stall or your guild.", "/em guild policy"),
             ),
         ),
         HelpTopic(

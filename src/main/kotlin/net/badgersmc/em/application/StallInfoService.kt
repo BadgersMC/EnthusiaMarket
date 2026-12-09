@@ -41,5 +41,5 @@ class StallInfoService(
         else owners.displayNameFor(stall.owner)
 
     private fun currentRent(stall: Stall): Long =
-        stall.rentTerms.dailyRent(stall.winningBid)
+        stall.rentPerDay
 }

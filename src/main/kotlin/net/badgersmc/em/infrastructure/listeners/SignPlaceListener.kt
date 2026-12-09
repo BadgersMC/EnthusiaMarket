@@ -1,9 +1,8 @@
 package net.badgersmc.em.infrastructure.listeners
 
-import com.sk89q.worldedit.bukkit.BukkitAdapter
-import com.sk89q.worldguard.WorldGuard
 import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.em.application.ShopSignRenderer
+import net.badgersmc.em.interaction.linesForItem
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.shop.Shop
 import net.badgersmc.em.domain.shop.ShopRepository
@@ -93,13 +92,13 @@ open class SignPlaceListener(
             return
         }
 
-        // Sign must be inside a stall the player can manage.
+        // The sign and container must be inside the same stall the player can manage.
         val stall = findStallAt(block.location) ?: run {
             player.sendMessage(lang.msg("shop.create.not_in_stall"))
             event.isCancelled = true
             return
         }
-        if (!canManageStall(stall, player)) {
+        if (!canManageStall(stall, player) || findStallAt(attached.location)?.id != stall.id) {
             player.sendMessage(lang.msg("shop.create.no_authority"))
             event.isCancelled = true
             return
@@ -197,8 +196,7 @@ open class SignPlaceListener(
         shopRepository.upsert(shop)
 
         // Render sign lines with the shared formatter.
-        val displayName = held.itemMeta?.displayName()
-        val signLines = signRenderer.lines(direction, held.type.name.lowercase(), amount, costDisplay, displayName)
+        val signLines = signRenderer.linesForItem(direction, held, amount, costDisplay)
         for ((i, component) in signLines.withIndex()) {
             event.line(i, component)
         }
@@ -215,22 +213,8 @@ open class SignPlaceListener(
      * Find a stall at the given location by checking WorldGuard regions.
      * Open for testability — override or spy in tests.
      */
-    open fun findStallAt(location: Location): Stall? {
-        val world = location.world ?: return null
-        val wgWorld = BukkitAdapter.adapt(world)
-        val container = WorldGuard.getInstance().platform.regionContainer
-        val regionManager = container.get(wgWorld) ?: return null
-
-        val regions = regionManager.getApplicableRegions(
-            BukkitAdapter.asBlockVector(location)
-        )
-
-        for (region in regions) {
-            val stall = stallRepository.findByRegion(world.name, region.id)
-            if (stall != null) return stall
-        }
-        return null
-    }
+    open fun findStallAt(location: Location): Stall? =
+        findShopCreationStall(location, stallRepository)
 
     /**
      * Same gate the rest of the codebase uses for "can the player

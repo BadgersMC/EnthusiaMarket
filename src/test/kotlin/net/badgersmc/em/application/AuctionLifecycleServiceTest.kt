@@ -124,6 +124,7 @@ class AuctionLifecycleServiceTest {
         claimDecision: LimitResolutionService.ClaimDecision = LimitResolutionService.ClaimDecision.Allowed,
         overriddenConfig: EnthusiaMarketConfig? = null,
         boundShops: List<net.badgersmc.em.domain.shop.Shop> = emptyList(),
+        purchaseSigns: net.badgersmc.em.domain.sign.PurchaseSignRepository? = null,
     ): ServiceWithMocks {
         val auctionRepo = mockk<AuctionRepository>(relaxUnitFun = true)
         every { auctionRepo.findById(auctionId) } returns auction
@@ -157,6 +158,7 @@ class AuctionLifecycleServiceTest {
             every { it.acquireAuction(any(), any()) } returns IpLimiter.Attempt(true, null)
         }
 
+        stubAuctionTransactions(auctionRepo, stallRepo)
         return ServiceWithMocks(
             service = AuctionLifecycleService(
                 auctionRepository = auctionRepo,
@@ -171,6 +173,7 @@ class AuctionLifecycleServiceTest {
                 shops = shops,
                 schematics = mockk(relaxed = true),
                 lang = mockk(relaxed = true),
+                purchaseSigns = purchaseSigns,
             ),
             auctionRepo = auctionRepo,
             stallRepo = stallRepo,
@@ -184,6 +187,49 @@ class AuctionLifecycleServiceTest {
     }
 
     // ===== createAuction =====
+
+    @Test
+    fun `startMassAuction uses numeric stall order and fills batch after a skipped stall`() {
+        val stall1 = sampleStall.copy(
+            id = StallId("stall1"), state = StallState.UNOWNED, owner = OwnerRef.unowned()
+        )
+        val stall2 = stall1.copy(id = StallId("stall2"))
+        val stall10 = stall1.copy(id = StallId("stall10"))
+        val signs = mockk<net.badgersmc.em.domain.sign.PurchaseSignRepository>()
+        every { signs.all() } returns listOf(
+            net.badgersmc.em.domain.sign.PurchaseSign(stall2.id, "world", 1, 2, 3, 30),
+            net.badgersmc.em.domain.sign.PurchaseSign(stall10.id, "world", 2, 2, 3, 70),
+        )
+        val svc = buildService(stall = stall1, auction = null, purchaseSigns = signs)
+        every { svc.stallRepo.byState(StallState.UNOWNED) } returns listOf(stall10, stall2, stall1)
+        every { svc.stallRepo.onExternalStateCommit(stall2.id) } throws IllegalStateException("Projection unavailable")
+        val created = mutableListOf<Auction>()
+        every { svc.auctionRepo.openImportedLots(any()) } answers {
+            val (stall, auction) = firstArg<List<Pair<Stall, Auction>>>().single()
+            if (stall.id == stall1.id) stall.id else {
+                created += auction
+                null
+            }
+        }
+
+        val result = assertIs<MassAuctionResult.Report>(svc.service.startMassAuction(10L, null, 2))
+
+        assertEquals(2, result.created)
+        assertEquals(1, result.skipped)
+        assertEquals(0, result.remaining)
+        assertEquals(listOf(stall2.id, stall10.id), created.map { it.stallId })
+        assertEquals(listOf(30L, 70L), created.map { it.startingBid })
+    }
+
+    @Test
+    fun `startMassAuction rejects nonpositive batch before loading candidates`() {
+        val svc = buildService(stall = sampleStall, auction = null)
+
+        val result = assertIs<MassAuctionResult.Invalid>(svc.service.startMassAuction(10L, null, 0))
+
+        assertTrue(result.reason.contains("at least 1"))
+        verify(exactly = 0) { svc.stallRepo.byState(any()) }
+    }
 
     @Test
     fun `createAuction succeeds with default duration`() {
@@ -424,6 +470,15 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
         verify(exactly = 0) { svc.economy.deposit(otherPlayer, 225L) }
     }
 
+    @Test
+    fun `closed auction cannot authorize a refund`() {
+        val closed = sampleAuction.copy(state = AuctionState.CLOSED, highBid = Bid(otherPlayer, 500, now))
+        val svc = buildService(auction = closed)
+        assertIs<AuctionResult.Failure>(svc.service.cancelAuction(auctionId, playerUuid))
+        verify(exactly = 0) { svc.auctionRepo.commitTransition(any(), any(), any(), any()) }
+        verify(exactly = 0) { svc.economy.deposit(any(), any()) }
+    }
+
     // ===== cancelAuction =====
 
     @Test
@@ -491,9 +546,9 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
     @Test
     fun `settleExpired awards stall to winner and pays seller`() {
         val winner = otherPlayer
-        val bidAmount = 500L
+        val bidAmount = 45_000L
         val feePct = 0.05
-        val sellerProceeds = bidAmount - (bidAmount * feePct).toLong() // 475
+        val sellerProceeds = bidAmount - (bidAmount * feePct).toLong()
         val expiredAuction = sampleAuction.copy(
             highBid = Bid(winner, bidAmount, now.plus(Duration.ofHours(23)))
         )
@@ -510,7 +565,8 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
 
         // Stall awarded to winner
         verify { svc.stallRepo.save(match { stall ->
-            stall.owner == OwnerRef.solo(winner) && stall.state == StallState.OWNED && stall.nextRentAt != null
+            stall.owner == OwnerRef.solo(winner) && stall.state == StallState.OWNED && stall.nextRentAt != null &&
+                stall.winningBid == bidAmount && stall.rentPerDay == expiredAuction.startingBid
         }) }
         // Seller paid proceeds minus fee
         verify { svc.economy.deposit(playerUuid, sellerProceeds) }
@@ -676,10 +732,15 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
     // ===== Pay-upfront bidding: settlement must not charge the winner again =====
 
     @Test
-    fun `settleExpired with held bid awards system stall without charging again`() {
+    fun `system auction settlement keeps the registered rent when the auction floor is higher`() {
         val winner = otherPlayer
+        val purchaseSigns = mockk<net.badgersmc.em.domain.sign.PurchaseSignRepository>()
+        every { purchaseSigns.findByStall(stallId) } returns listOf(
+            net.badgersmc.em.domain.sign.PurchaseSign(stallId, "world", 1, 2, 3, 150),
+        )
         val expired = sampleAuction.copy(
-            highBid = Bid(winner, 500L, now),
+            highBid = Bid(winner, 45_000L, now),
+            startingBid = 500L,
             endAt = now.minusSeconds(60),
         )
         val systemStall = sampleStall.copy(
@@ -690,27 +751,25 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
             stall = systemStall,
             expiredAuctions = listOf(expired),
             economyWithdrawOk = false, // winner can't pay
+            purchaseSigns = purchaseSigns,
         )
 
         val report = svc.service.settleExpired()
 
         assertEquals(0, report.errors)
         assertEquals(1, report.settled)
-        verify(exactly = 0) { svc.economy.withdraw(winner, 500L) }
+        verify(exactly = 0) { svc.economy.withdraw(winner, 45_000L) }
         verify {
             svc.stallRepo.save(match {
-                it.state == StallState.OWNED && it.owner == OwnerRef.solo(winner)
+                it.state == StallState.OWNED && it.owner == OwnerRef.solo(winner) &&
+                    it.winningBid == 45_000L && it.rentPerDay == 150L
             })
         }
         verify { svc.auctionRepo.save(match { it.state == AuctionState.CLOSED }) }
     }
 
     @Test
-    fun `settleExpired closes auction and refunds held bid when award save throws`() {
-        // CodeRabbit on #57: if the stall revert ran BEFORE the auction close
-        // and threw, the auction stayed OPEN-and-expired — re-settling every
-        // scheduler tick, the exact wedge M-2 fixes. Close must happen first;
-        // a failed revert is best-effort.
+    fun `failed atomic award retains escrow for settlement retry`() {
         val winner = otherPlayer
         val expired = sampleAuction.copy(
             highBid = Bid(winner, 500L, now),
@@ -731,8 +790,8 @@ val svc = AuctionLifecycleService(auctionRepo, stallRepo, economy, cfg, mockk<Li
 
         assertEquals(1, report.errors)
         assertEquals(0, report.settled)
-        verify { svc.auctionRepo.save(match { it.state == AuctionState.CLOSED }) }
-        verify { svc.economy.deposit(winner, 500L) }
+        verify(exactly = 0) { svc.auctionRepo.save(any()) }
+        verify(exactly = 0) { svc.economy.deposit(winner, 500L) }
     }
 
     @Test

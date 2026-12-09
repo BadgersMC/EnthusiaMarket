@@ -113,7 +113,6 @@ class PublicSnapshotProjector(
     @Suppress("CyclomaticComplexMethod")
     fun validateLiveReport(): ValidationResult {
         val errors = canonical.validate().toMutableList()
-        val diagnostics = mutableListOf("canonical_duplicate_visible_geometry:stall60,stall62")
         val expected = canonical.stallIds.toSet()
         val persisted = stalls.all().map { it.id.value }.toSet()
         if (persisted != expected) errors += "persisted_stall_ids"
@@ -128,14 +127,7 @@ class PublicSnapshotProjector(
                 errors += "invalid_center:$id"
             }
         }
-        val sixty = stalls.findById(StallId("stall60"))?.let { regions.bounds(it.world, it.regionId) }
-        val sixtyTwo = stalls.findById(StallId("stall62"))?.let { regions.bounds(it.world, it.regionId) }
-        diagnostics += when {
-            sixty == null || sixtyTwo == null -> "stall60_stall62_live_bounds:unavailable"
-            sixty == sixtyTwo -> "stall60_stall62_live_bounds:same"
-            else -> "stall60_stall62_live_bounds:different"
-        }
-        return ValidationResult(errors, diagnostics)
+        return ValidationResult(errors, emptyList())
     }
 
     private fun invalid(bounds: RegionProvider.RegionBounds): Boolean =

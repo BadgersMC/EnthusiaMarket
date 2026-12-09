@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal stall trade policies</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background:#17201d; color:#fff7df }
+body { margin:0; padding:24px; }
+main { max-width:42rem; margin:auto; }
+section { border:1px solid #796443; background:#27241e; padding:18px; margin-block:16px; border-radius:10px; }
+h1,h2 { color:#ffd776; margin-top:0; }
+button,select { min-height:44px; padding:.5rem .8rem; margin:.2rem; border:1px solid #bba06a; background:#3d3527; color:inherit; border-radius:5px; font:inherit; }
+button:hover { background:#56482d; }
+button:focus-visible,select:focus-visible { outline:2px solid #ffe39a; }
+button:disabled { opacity:.5; }
+output { display:block; padding:.7rem 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Personal stall trade policies</h1>
+<p>Interactive simulation with sample guilds. In Minecraft, open this menu with <code>/em guild policy</code>. Guild managers can use <code>/em guild policy guild</code> for their guild's rules.</p>
+<section>
+<h2>Stall 4 · Personal stall</h2>
+<label for="target">Target guild</label>
+<select id="target"><option>Oak Guild</option><option>River Guild</option></select>
+<div>
+<button id="add">Add 5% tariff</button>
+<button id="up">Increase 5 points</button>
+<button id="down">Decrease 5 points</button>
+<button id="embargo">Set embargo</button>
+<button id="clear">Remove rule</button>
+</div>
+<output id="rule" aria-live="polite"></output>
+<label><input id="owner" type="checkbox" checked> Still own this stall</label>
+<p id="notice" role="status"></p>
+</section>
+<section>
+<h2>What the selected guild sees</h2>
+<output id="quote"></output>
+</section>
+</main>
+<script>
+const elem = (id) => document.getElementById(id);
+const rules = new Map();
+function render() {
+  const rule = rules.get(elem('target').value);
+  elem('rule').textContent = rule === 'embargo' ? 'Embargoed' : rule ? rule + '% tariff' : 'No rule set';
+  elem('quote').textContent = !elem('owner').checked ? 'The new owner has separate rules.' :
+    rule === 'embargo' ? 'Buying, selling and barter are blocked at Stall 4.' :
+    'A 100 Raw Gold sale costs ' + (100 + (rule || 0)) + ' here and 100 at a different stall. Barter quantities stay the same.';
+  elem('add').disabled = Boolean(rule);
+  for (const id of ['up', 'down', 'embargo', 'clear']) elem(id).disabled = !rule;
+}
+function change(action, id) {
+  elem(id).onclick = () => {
+    if (!elem('owner').checked) {
+      elem('notice').textContent = 'You no longer own this personal stall.';
+      return;
+    }
+    const guild = elem('target').value;
+    const rule = rules.get(guild);
+    const next = action(rule);
+    if (next) rules.set(guild, next);
+    else rules.delete(guild);
+    elem('notice').textContent = '';
+    render();
+  };
+}
+change(() => 5, 'add');
+change((rule) => Math.min(99, (Number(rule) || 5) + 5), 'up');
+change((rule) => Math.max(0, (Number(rule) || 5) - 5), 'down');
+change(() => 'embargo', 'embargo');
+change(() => null, 'clear');
+elem('target').onchange = render;
+elem('owner').onchange = render;
+render();
+</script>
+</body>
+</html>

@@ -1,6 +1,39 @@
 
 # Requirements — EnthusiaMarket
 
+## REQ-415 - Safe stall-region removal and non-overlap
+
+**Unwanted.** WHEN an operator previews a stall air volume that intersects
+another registered stall interior, THE SYSTEM SHALL remove only the shared
+blocks from the draft, report the number removed, and leave existing stall
+regions unchanged. IF no draft interior remains, THE SYSTEM SHALL reject the
+preview. Confirmation SHALL save exactly the geometry shown by a fresh preview
+and SHALL require a new preview if that geometry changes. WHEN an operator
+removes a Market stall region, THE SYSTEM SHALL remove only an `UNOWNED` stall
+with no persisted references, remove its exact WorldGuard root and air-piece
+regions, and restore the WorldGuard regions if the Market record cannot be
+removed.
+
+## REQ-416 - Audit existing stall-region overlaps
+
+**Event-driven.** WHEN an authorized operator runs `/em region audit`, THE
+SYSTEM SHALL report every pair of canonical stall regions whose actual
+WorldGuard volumes share one or more blocks. The report SHALL identify legacy
+region pairs it cannot safely inspect within the bounded scan budget, and SHALL
+only report a clear audit when every canonical stall pair was checked. The
+audit SHALL NOT modify region geometry.
+
+## REQ-418 - Stall-wide find guidance and locator artwork
+
+**Event-driven.** WHEN a player follows `/findstall <stall>` THE SYSTEM SHALL guide to the nearest point of that stall's actual region geometry and SHALL recognize arrival anywhere inside any volume belonging to that stall, including disjoint floor pieces. The locator SHALL use the supplied stall artwork when its Nexo add-on is installed and accepted, and SHALL retain the vanilla fallback when that resource pack is unavailable.
+
+## REQ-394 - Optional history pages
+
+**Event-driven.** WHEN a player invokes shop history, all, today, or a complete
+date range without an explicit page THE SYSTEM SHALL dispatch the existing
+history reader with page one while retaining explicit pages, required range
+dates, ownership scope, permission checks and player-only validation.
+
 **Date:** 2026-05-24
 **Status:** Bootstrap (emitted by `/spear:init`; extend via `/spear:spec`)
 **EARS subset enforced:** Ubiquitous, Event-driven, State-driven, Unwanted. Optional Feature pattern (`WHERE …`) accepted without validation.
@@ -8,6 +41,10 @@
 Each requirement carries a stable ID. Tasks reference requirements by ID. New requirements append at the next free integer ID (three-digit padded); IDs are never re-used or renumbered.
 
 ---
+
+## REQ-386 - Live purchase stock
+
+**Event-driven.** WHEN a purchase or bulk menu is rendered THE SYSTEM SHALL calculate available sale and barter quantities from the current shop container, fail closed if it cannot read the item or container, and preserve existing buy and administrator shop behavior; transaction checks remain authoritative.
 
 ## Accepted history filters (8 October 2026)
 
@@ -24,6 +61,28 @@ Each requirement carries a stable ID. Tasks reference requirements by ID. New re
 **Unwanted.** IF dates are malformed or reversed THEN THE SYSTEM SHALL reject the request before querying storage and explain valid syntax without changing retention, permissions, unread notification state or other players' visibility.
 
 ## Product (what the system is for)
+
+### REQ-402 — Capture sale-time attribution
+
+**Event-driven.** WHEN archive capture is enabled and an eligible completed shop sale is recorded THE SYSTEM SHALL retain its sale-time stall identifier and verified guild identifier without consulting future ownership.
+
+### REQ-403 — Preserve legacy sale history
+
+**Unwanted.** IF a historical transaction or pending version-one outbox record has no sale-time attribution THEN THE SYSTEM SHALL retain it without inventing stall or guild attribution.
+
+### REQ-404 — Durable attributed delivery
+
+**Event-driven.** WHEN an attributed sale is retried after an interrupted history delivery THE SYSTEM SHALL preserve its attribution and existing idempotent receipt semantics.
+
+### REQ-405 — Restrict public sales projection
+
+**Unwanted.** IF a transaction's currency, eligibility or attribution is unverified THEN THE SYSTEM SHALL exclude unsupported fields or records from the public sales feed.
+
+WHEN a sale item differs from its default stack only by an explicit zero-damage value THE SYSTEM SHALL treat it as unmodified for public sale eligibility.
+
+### REQ-406 — Default-off attributed capture
+
+**State-driven.** WHILE archive capture is disabled THE SYSTEM SHALL record shop history through the legacy unattributed version-one outbox path, even if the completed trade event contains sale-time attribution. Enabling the HTTP listener alone SHALL NOT enable capture. Existing attributed pending records SHALL remain readable and SHALL NOT be rewritten or discarded.
 
 ### REQ-001 — Stall marketplace as core product
 
@@ -150,6 +209,12 @@ Each requirement carries a stable ID. Tasks reference requirements by ID. New re
 ### REQ-028 — Mass auction launch
 
 **Event-driven.** WHEN an administrator executes `/em auction startall <startingBid> [duration]` THE SYSTEM SHALL create a single open auction with the same starting bid and end time for every stall currently in the `UNOWNED` state, transition each affected stall to `AUCTIONING`, skip stalls that already have an open auction, and report the counts of created, skipped, and errored stalls.
+
+### REQ-419 — Batch mass auction launch
+
+**Event-driven.** WHEN an administrator executes `/em auction startall <startingBid> [duration] [batchSize]` with a positive batch size THE SYSTEM SHALL process eligible unowned stalls in ascending stall-ID order until it has created up to that many auctions, continuing past skipped or errored stalls, and report created, skipped, errored, and unprocessed candidate counts. WHEN batch size is omitted, existing REQ-028 all-at-once behavior SHALL remain unchanged.
+
+**Unwanted.** IF a supplied batch size is less than one THEN THE SYSTEM SHALL reject the request before changing auction or stall state.
 
 ### REQ-029 — Live auction browser menu
 
@@ -296,6 +361,8 @@ Reference: study of `advanced-region-market` (ARM) plugin. Eight features select
 #### REQ-250 — Stall purchase signs
 
 **Ubiquitous.** THE SYSTEM SHALL support placing physical signs in the world linked to a stall such that right-clicking the sign triggers a claim/extend/buy action appropriate to the stall's state, and the sign's text is auto-rendered from a translated template.
+
+When a member confirms a guild buyout at a vacant stall sign, Market shall verify the displayed guild and the member’s shop-management and withdrawal permissions, debit the purchase price from that guild bank, and award the stall only after payment succeeds. If ownership persistence fails, Market shall refund the same bank. Personal buyouts use the buyer’s wallet.
 
 #### REQ-251 — Sign creation workflow
 
@@ -671,6 +738,10 @@ Detailed taxonomy, proof and delivery boundaries: expanded-search-verification.m
 
 **Event-driven.** WHEN a Market item search has shops matching the selected direction but no entries visible under the default stock filter THE SYSTEM SHALL send localized feedback naming the query as not in stock without opening or replacing the player's inventory.
 
+### REQ-409 — Guild policy notification text
+
+WHEN a guild trade policy is set, embargoed or cleared, or a targeted player enters a guild stall, THE SYSTEM SHALL render the applicable localized notification with the relevant guild names and tariff instead of exposing an untranslated key. Existing locale overrides SHALL remain usable and missing entries SHALL fall back to bundled text. Policy enforcement, permissions and announcement cooldowns SHALL remain unchanged.
+
 ### REQ-381 — Private destination outline
 
 WHEN a player selects a shop search result THE SYSTEM SHALL retain its existing private direction guide and highlight only that destination stall within a configurable distance, using its actual cuboid or polygon footprint and a bounded shop-height outline. The highlight SHALL be private, replace the prior destination and never load terrain or alter blocks/permissions. Missing or unsupported geometry SHALL preserve the direction guide without inventing a region boundary.
@@ -690,3 +761,215 @@ WHEN a current guild shop manager requests a stall report THE SYSTEM SHALL verif
 ### REQ-383 — Durable ordered accounting observations
 
 WHEN a captured accounting observation is appended successfully THE SYSTEM SHALL retain it through SQL delivery failure or restart, SHALL apply its immutable recording ID once in a transaction, and SHALL preserve stock lots and receipts after failed writes. Uncertain inventory provenance SHALL replace remaining attribution with unknown stock. Corrupt earlier pending records SHALL block later delivery rather than silently reorder attribution.
+
+### REQ-386 — Private locator navigation
+
+WHEN a player selects a shop result THE SYSTEM SHALL offer one private locator waypoint at the selected shop, using a configurable style and retaining the original stall icon colors with a white tint. With the supported packet adapter installed, the system SHALL allow only that recipient's active selected destination to be tracked and SHALL suppress all player and other tracking waypoints during both idle and active navigation. The system SHALL remove existing online-player markers when installing the filter, SHALL NOT change gamerules, attributes, permissions or world entities, and SHALL fall back to existing particles for unsupported clients or an unavailable packet adapter. Choosing a navigation mode alone SHALL NOT start guidance.
+
+### REQ-387 — Navigation lifecycle and preferences
+
+WHILE a shop guide is active THE SYSTEM SHALL show configurable localized stall, item and distance feedback, SHALL support locator, particles and both modes with a persistent per-player override, and SHALL retain existing outline/range/budget limits. Replacement, arrival, cancellation, timeout, world change, death, disconnect, disable and shutdown SHALL remove the owned waypoint. Missing or declined resource packs SHALL use a vanilla icon rather than a missing texture. Bedrock SHALL use particle guidance until its locator behavior is separately proven.
+
+Command acceptance: WHEN an authorized player executes `/shop trail stop` THE SYSTEM SHALL invoke cancellation without requiring a mode or placeholder argument; `/shop trail mode <locator|particles|both|default>` SHALL retain preference handling without starting guidance. Both routes SHALL retain `enthusiamarket.shop.use` and player-only effects.
+
+### REQ-388 — Routed and animated private guidance
+
+WHEN a guide starts with valid connected configured walkway nodes near both endpoints THE SYSTEM SHALL follow the bounded shortest linked route. Missing, malformed or disconnected routes SHALL retain direct guidance without terrain/chunk loading. Animated pulses SHALL move toward the next route point. Operators SHALL configure LOW/NORMAL/HIGH particle intensity, pulse speed, route attachment radius and arrival sound. Existing mode preferences and global particle limits SHALL remain effective.
+
+### REQ-389 — Private glowing destination
+
+WHEN a destination is within reveal distance THE SYSTEM SHALL show a configurable glowing beam boundary and exact selected sign marker only to the searching player. Temporary displays SHALL be invisible by default before spawn, nonpersistent, noncolliding and bounded per recipient and globally. Replacement, cancellation, expiry, death, disconnect, world change, unloaded geometry and shutdown SHALL remove owned displays. Disabled or unavailable glow SHALL preserve private particle fallback. No blocks, other entities, permissions or ownership SHALL change. Arrival feedback SHALL occur even without region geometry.
+
+## Ownership access recovery (bug-0406 follow-up)
+
+**Event-driven (REQ-317/318/319/320/321).** WHEN startup, a subsequently loaded world, or an authorized region resync reconciles a stall THE SYSTEM SHALL replace active SOLO access with its current owner and delegated members, replace active guild access with its current guild roster, and clear access for vacant, forfeited emergency, and ownerless system-auction stalls. THE SYSTEM SHALL preserve seller-owned auction access and moderation holds or live reservations, without changing the database, shops, flags, or rent during automatic reconciliation. Missing regions/worlds SHALL be reported as failures rather than successful mutations.
+
+**State-driven (REQ-319/320).** WHILE a stall is vacant, forfeited to an emergency auction, held for moderation, or durably reserved for moderation THE SYSTEM SHALL reject member mutations before granting external region access. WHEN member persistence is rejected THE SYSTEM SHALL grant no new WorldGuard membership. A retained former-owner identifier SHALL NOT grant management authority in vacant, forfeited or held states.
+
+# Native management UI corrections (2026-10-30)
+
+- **REQ-390** WHEN a player with shop-use permission runs `/shop delete`, Market SHALL open the existing owner-scoped deletion menu without requiring a mode argument; explicit `menu` and permission-gated `all` SHALL retain their behavior.
+- **REQ-391** WHEN an open search menu changes its direction or stock filter to an empty result set, Market SHALL close the previous results inventory and send the corresponding localized no-match or out-of-stock feedback. A new empty command search SHALL preserve an unrelated open inventory.
+- **REQ-392** WHEN the bulk-trust menu renders a shop, Market SHALL display localized Selected or Not selected text through the existing `sel` placeholder, and SHALL persist trust changes only after confirmation.
+
+- **REQ-393** WHEN a player with shop-use permission runs `/shop trust <player>`, Market SHALL dispatch the existing owner-scoped trust menu without a mode argument. Explicit `menu` and `all` routes, player-name resolution, player-only restrictions and confirmation-only menu persistence SHALL retain their behavior.
+
+## REQ-395 — Readable owner-shop status and availability
+
+WHEN the owned-shop menu renders an entry, Market SHALL display its localized Active or Frozen status without component implementation text, preserving the configured status styling and outer status template. Normal SELL/TRADE entries SHALL show complete stocked trades; admin entries SHALL show localized Unlimited stock; non-admin BUY entries SHALL explain that capacity and funds are checked when trading rather than exposing an internal unlimited sentinel or promising affordability. This presentation SHALL NOT change stock, prices, permissions, pagination or transaction eligibility.
+
+## REQ-397 — Auction stall bounds
+
+WHEN Market displays an auction listing, it SHALL show the stall region's inclusive bounding-box width, length and height in blocks and the bounding-box volume. WHEN bounds are missing, invalid or volume overflows, it SHALL display size unavailable instead of fabricated values. Bounding volume SHALL NOT be described as guaranteed empty or usable space. Resolving the region SHALL use the main thread; auction bidding, ownership, sorting and permissions SHALL remain unchanged.
+
+## REQ-396 — Accurate finder results for buying and selling
+
+WHEN the finder displays mixed shop directions, Market SHALL use a neutral localized results title. WHEN a non-admin BUY shop appears, Market SHALL identify it as a buying shop and state that capacity and funds are checked when trading, without promising stock or unlimited trades. Admin shops SHALL retain their unlimited stock label and SELL/TRADE shops SHALL retain their finite complete-trade stock labels and stock status. Existing search, sort, filter, navigation and transaction behavior SHALL remain unchanged. New locale keys SHALL permit customization without overwriting existing locale files.
+
+## REQ-398 - Guild shop bank counterparty
+
+**Event-driven.** WHEN Market records a guild shop payment or its reversal THE SYSTEM SHALL preserve system-bank settlement and include the sale-time buyer or seller name in the bank transaction description when that name is safe to display.
+
+**Unwanted.** IF a name is unsafe or unavailable THEN THE SYSTEM SHALL omit the name without changing payment behavior or exposing a raw identifier. Existing records and automatic non-shop operations remain unchanged.
+
+## REQ-399 - Guild stall cap with prestige bonus
+
+**Event-driven.** WHEN a player buys a stall or bids on an auction for their guild THE SYSTEM SHALL refuse it before any charge if the guild already owns or holds in grace at least `guildStallLimit` (default 1) stalls plus the extra stalls LumaGuilds grants (1 at Prestige III by default), and SHALL re-check the cap when the auction settles, refunding the guild if it is over.
+
+**Unwanted.** IF LumaGuilds is absent, older, or fails to answer THEN THE SYSTEM SHALL treat the bonus as 0. Stalls a guild already owns above the cap SHALL never be removed; `-1` keeps guild stalls unlimited and the limit-bypass permission skips the cap.
+
+### REQ-400
+
+**Event-driven.** WHEN EnthusiaMarket enables and a LumaGuilds build with `net.lumalyte.lg.api.GuildShopLookup` is loaded THE SYSTEM SHALL register that service, answering whether a guild owns at least one stall in the OWNED or GRACE state; IF the API is missing THEN THE SYSTEM SHALL register nothing and keep running.
+
+## REQ-401 — Guild auction limits
+
+**Event-driven.** WHEN a guild submits a stall bid THE SYSTEM SHALL reject it before charging if the guild is already the high bidder on a different open auction, including one awaiting settlement. The check SHALL use the guild ID and preserve the existing IP checks.
+
+**Event-driven.** WHEN a guild bids in a staff-designated opening round THE SYSTEM SHALL reject it if that guild has already won a stall in the round. At settlement the system SHALL recheck the rule, refund an ineligible winner, and record a successful win in the same transaction as the stall award. The record SHALL survive restart, transfer and surrender.
+
+### REQ-409 — Guild policy notification text
+
+WHEN a guild trade policy is set, embargoed or cleared, or a targeted player enters a guild stall, THE SYSTEM SHALL render the applicable localized notification with the relevant guild names and tariff. Missing locale entries SHALL fall back to bundled text while preserving configured overrides.
+
+### REQ-396 — Accurate finder results for buying and selling
+
+WHEN the finder shows a non-admin BUY shop, Market SHALL identify it as a buying shop and state that capacity and funds are checked when trading. Mixed directions SHALL use a neutral results title.
+
+### Stall of the Week
+
+WHEN an eligible solo sale's stall owner has no name in Paper's current lookup THE SYSTEM SHALL use a safe last-known name from the server profile cache with the same owner UUID, if available. IF neither source yields an unambiguous name THEN THE SYSTEM SHALL preserve the trade and flag the missing attribution.
+
+WHEN PlaceholderAPI is available THE SYSTEM SHALL expose the last closed New York week's official website result without performing network I/O on placeholder resolution.
+
+IF the website reports incomplete coverage or cannot supply the current award response THEN THE SYSTEM SHALL show the applicable pending or unavailable status.
+
+WHEN the sales exporter runs behind a managed HTTPS proxy THE SYSTEM SHALL allow an explicit IPv4 wildcard bind while retaining loopback as the default and requiring the Market bearer on every request.
+
+## Shop quotes and guild build access
+
+When a customer confirms a shop offer, Market must compare it with the stored listing and the customer's current tariff. A changed or deleted listing requires reopening the shop. Stock changes alone may leave the offer valid. A bulk confirmation requires the full selected quantity. Java and Bedrock must quote the same rounded currency total used at settlement.
+
+Creating a guild shop requires current membership, the owning guild's stock-management permission and stall stock access. The sign and linked container must belong to the same stall. Breaking a guild shop requires the current guild permission. Multi-block placement must pass the build check at every affected position. Staff overrides remain subject to the existing server protections.
+
+## Polygonal stall measurement
+
+When a stall has a simple WorldGuard polygon with one inclusive height range, auction volume and volume-based rent shall count each claimed block column through that height. Auction dimensions remain the outer spans. Floor material, furniture and free air do not affect the count. Explicit importer minimum bids and previously saved rent terms remain in force until separately changed.
+
+## Stall command completion
+
+When a player completes a registered stall argument, Market shall suggest current matching stall IDs. Management and guild report commands shall use their corresponding authority checks. When a command accepts a bounded choice or a formatted value, Market shall offer matching values or valid examples. Requesting suggestions shall leave command and auction state untouched.
+
+## Player stall finder
+
+When a player browses the market or selects a registered public stall, Market shall list selectable stalls in pages and guide only the requesting player to the selected region, including empty stalls. Held stalls shall be excluded. The existing finder settings, cancellation and lifetime shall apply.
+
+WHEN a personal or guild stall tenancy ends, THE SYSTEM SHALL remove its owner-managed visitor settings, including its blacklist and blocked effects. During rent grace or a failed sellback that restores the tenancy, THE SYSTEM SHALL retain those settings.
+
+## REQ-410 — In-game irregular stall region editor
+
+**Event-driven.** WHEN an authorized operator starts `/em region edit <stallId>` THE SYSTEM SHALL let the operator mark one or more horizontal polygons by clicking solid floor blocks in the configured Market world, undo points on the active floor, add or remove floor outlines, set the shared inclusive top Y bound, and privately preview the combined interior in game before saving. Each polygon SHALL begin one block above its own marked floor and contribute air blocks up to the shared top, allowing upper floor outlines to extend beyond lower outlines.
+
+**Unwanted.** IF the target ID does not match the configured stall prefix, any individual outline is degenerate, self-intersecting, exceeds its point or floor limit, crosses worlds or contains corners at different heights, the shared top is not above every floor, or any selected air block is outside the Market parent region THEN THE SYSTEM SHALL refuse to save and leave WorldGuard unchanged. Saving SHALL require an explicit confirmation after the latest preview; edits invalidate that preview. Replacing geometry SHALL preserve existing WorldGuard owners, members, flags, priority and parent. A newly created region SHALL use the configured Market parent and standard Market flags. Editing SHALL not alter blocks or register/import the stall into Market storage automatically.
+
+## REQ-411 — Air-volume stall boundaries
+
+**Event-driven.** WHEN an authorized operator previews or saves an edited stall boundary, THE SYSTEM SHALL represent every air block inside the marked stall footprint up to the selected maximum height, following the stall's actual roof and interior shape. Solid building blocks SHALL remain outside the usable boundary. WorldGuard component regions SHALL behave as one logical Market stall for ownership, guild membership, protection, lookup, import, and sellback restore clipping.
+
+**Unwanted.** IF any part of the selected air volume is outside the Market parent, cannot be represented within configured WorldGuard limits, or cannot be saved atomically, THEN THE SYSTEM SHALL leave the existing logical stall and its access unchanged. The private preview SHALL outline the actual air volume, not a bounding prism, and confirmation SHALL remain required after each edit.
+
+## REQ-412 — Optional Floodgate menu detection
+
+**Event-driven.** WHEN a player opens a Market menu and the optional Floodgate API is absent or fails to link, THE SYSTEM SHALL treat the player as a Java client and open the existing Java menu without failing the interaction. WHEN Floodgate is available, existing Bedrock detection and Cumulus menu routing SHALL remain unchanged.
+
+## REQ-413 — Multi-floor stall interior selection
+
+**Event-driven.** WHEN a staff member adds floor outlines to a stall draft, THE SYSTEM SHALL retain each outline's independent floor height and horizontal polygon, scan air above each floor to the shared top height, deduplicate overlapping selected blocks, and preview and save their union as one logical stall in one confirmation.
+
+**Unwanted.** IF any floor outline is incomplete or invalid, the shared top does not clear every floor, the combined volume exceeds safety limits, or any component falls outside the Market parent, THEN THE SYSTEM SHALL reject preview/confirmation without changing existing WorldGuard state.
+## REQ-414 — Hanging purchase signs
+
+**Event-driven.** WHEN a player right-clicks a registered purchase sign made from any supported sign material, including ceiling or wall hanging signs, THE SYSTEM SHALL route the interaction through the same purchase, rent extension, auction, or moderation flow as a standing or wall sign. WHEN an authorized player breaks a registered hanging purchase sign, THE SYSTEM SHALL remove its registration and fire the existing broken-sign event.
+
+**Unwanted.** IF a sign is not registered as a purchase sign, THEN THE SYSTEM SHALL preserve normal sign interaction and breaking behavior.
+
+### REQ-420 — Atomic complete purchase-price import
+
+WHEN an authorized operator imports a CSV purchase-price sheet THE SYSTEM SHALL validate that it contains one positive whole Raw Gold price for every registered stall and no unknown or duplicate stall IDs, SHALL update every purchase sign bound to those stalls in one database transaction, SHALL reject incomplete or invalid sheets without partial changes, and SHALL redraw signs in loaded chunks after commit. This operation SHALL NOT open auctions; the imported prices SHALL remain available as the minimum starting bids supplied to later auction imports.
+
+## REQ-421 - Acquisition-price daily rent (superseded by REQ-426)
+
+**Historical requirement.** WHEN a stall is owned, THE SYSTEM SHALL use the exact amount paid to acquire that stall as its rent per day and per renewal period. The purchase sign, player and guild stall summaries, login warnings, rent renewal charge, rent enforcement, and sellback proration SHALL use the same amount. Stalls with no paid acquisition price SHALL remain rent-free. Existing formula and flat rent fields SHALL remain readable for stored-data compatibility but SHALL NOT change an owned stall's acquisition-price rent.
+
+## REQ-422 - Resource-pack-aware locator fallback
+
+WHEN a client reports a successfully loaded server pack, THE SYSTEM SHALL permit the configured locator artwork even when Bukkit's latest-pack flag is false. THE SYSTEM SHALL observe configuration and play packet phases without cancelling or modifying pack traffic. Pending, declined, failed, replaced and removed packs SHALL NOT grant availability; an unrelated pack result SHALL NOT erase another loaded pack. Disconnect and shutdown SHALL clear session state. Unobserved sessions SHALL retain Bukkit's existing fallback behavior. This observes client-reported load state; operators remain responsible for installing the locator artwork in their server pack.
+
+## REQ-423 - Capitalized search category suggestions
+
+WHEN a player completes a search term in /finditem or /shop search, THE SYSTEM SHALL present each category with capitalized words (Stone, Storage, Shulker, Ore_Blocks), including explicit category selectors, while preserving case-insensitive matching and parsing, canonical category keys and material enum suggestions.
+
+## Auction recovery and batch price floors
+
+WHEN rent recovery inspects an emergency stall THE SYSTEM SHALL retain it while any auction is OPEN, including an expired auction awaiting settlement. WHEN a terminal auction outcome releases a system stall THE SYSTEM SHALL commit the release, auction state, and any refund obligation in one database transaction. IF that transaction fails THE SYSTEM SHALL retain the previous state for retry.
+
+WHEN a sized batch opens an auction THE SYSTEM SHALL use the greater of the supplied minimum and the highest registered purchase-sign price for that stall. A stall without a registered sign uses the supplied minimum. The unsized command retains its uniform opening bid. Batch listing SHALL commit each stall state and auction together.
+
+## REQ-424 - Organized stall access menu
+
+WHEN a stall manager opens the stall access menu THE SYSTEM SHALL keep the section's content in the top five rows and a fixed footer in the bottom row: section tabs for Visitor access, Potion effects, Blocked players and Allied guilds (the open one highlighted), a page number and previous/next arrows only when the section has more than one page, and a Back to allied guilds button on a single guild's page. On the Visitor access and allied-guild pages each setting SHALL sit in a fixed group (getting in and trading; doors, buttons and levers; workstations; potions or stock and prices) with its Allowed/Blocked state shown directly below it, and clicking either SHALL flip it. Allowed potion effects SHALL show as a potion in the effect's colour and blocked ones as an empty bottle. Empty Blocked players and Allied guilds pages SHALL say so. Every click keeps the existing ownership, rank and revision checks.
+
+## REQ-425 - Visible shop item names
+
+WHEN a shop sign is written or refreshed THE SYSTEM SHALL show a readable item label beside the quantity, including for out-of-stock shops. IF the custom display name has no usable text THE SYSTEM SHALL use the shop's saved item material. THE SYSTEM SHALL fit the label to the available sign line while retaining fitting custom names and the existing price and stock lines.
+
+## REQ-426 - Stall base rent
+
+WHEN a player or guild wins a stall auction THE SYSTEM SHALL charge the winning bid for the acquisition and use the stall's registered base price for recurring rent. IF there is no registered price, THE SYSTEM SHALL use the saved stall base rate or the auction's opening bid. Direct sign purchases set the rate from the sign price. Private transfers SHALL retain the existing rate. Owned signs, warnings and renewal charges SHALL use the same stored rate.
+
+WHEN upgrading existing stalls THE SYSTEM SHALL recover the rate from a registered sign price or matching closed auction, with a saved flat rate as fallback. IF a paid stall has no recoverable rate, THE SYSTEM SHALL use zero until a valid rate is established. The upgrade SHALL preserve acquisition amounts, ownership, due dates and payment history. Sellback SHALL use the recorded charges for unused future periods paid during the current tenancy when coverage receipts are available.
+
+## REQ-427 - Readable Market time messages
+
+WHEN Market displays an absolute rent, auction, maintenance or website-sync timestamp in chat THE SYSTEM SHALL display a month name, date, time and time zone. WHEN it echoes a parsed auction or bulk extension duration THE SYSTEM SHALL use named units. Command input and integration timestamps retain their existing formats.
+
+## REQ-428 - Batch auction notices and stall-name bidding
+
+WHEN a staff batch opens one or more auctions THE SYSTEM SHALL broadcast one message with the actual count, resolved duration and /em auctions as the bid entry point. Empty, invalid or preview-only batches SHALL NOT broadcast. Player bid suggestions and live sign hints SHALL use open stall names while continuing to accept existing auction IDs. Sellback warnings SHALL ask players to remove their belongings without claiming restoration is unimplemented.
+
+
+## REQ-431 - Shop creation in subdivided stalls
+
+WHEN a player creates a shop by filling in a wall sign or using the shop setup menu inside a subdivided stall THE SYSTEM SHALL resolve the applicable air region to its registered stall before applying the existing creation checks. THE SYSTEM SHALL require the sign and container to resolve to the same stall in both creation paths, including menu confirmation.
+
+
+## REQ-433 - Guild bidding by personal stall owners
+
+IF a player holds a personal stall tenancy THE SYSTEM SHALL reject a guild-funded bid by that player before moving funds. IF the nominated bidder gains a personal tenancy before settlement THE SYSTEM SHALL use the existing close-and-refund path for that guild bid. Other eligible guild members SHALL be able to bid under existing guild limits and permissions. Personal bids retain their existing rules.
+
+## REQ-430 - Stall ownership conversion
+
+WHEN the personal owner with guild shop management permission confirms a conversion THE SYSTEM SHALL transfer the stall to their own guild. WHEN the owning guild's leader confirms a conversion THE SYSTEM SHALL transfer it to that leader personally. THE SYSTEM SHALL preserve shop identity, stock, prices, paid-through time and rent rate, update stall and shop authority together, and enforce destination limits and existing moderation. IF the stall has an open sale, unsettled auction, an incompatible barter shop or a successful conversion in the last 24 hours THE SYSTEM SHALL reject the conversion without changing ownership. WHEN a converted tenancy is sold back THE SYSTEM SHALL queue refunds for unused paid periods to the recorded payers as part of the same operation that releases the stall. For periods predating dated receipts, use the existing rent estimate and the pre-conversion owner.
+
+
+## REQ-432 - Editable stall floors
+
+WHEN staff use `/em region editfloor <stallId>` and confirm the preview THE SYSTEM SHALL add or replace only the stall's marked floor region. The selected layer SHALL consist of exact-height, exposed floor blocks below that stall's existing interior. THE SYSTEM SHALL preserve the existing WorldGuard interior and ownership. IF a candidate floor would overlap a different stall, extend outside the Market parent, or expose two vertically adjacent blocks in a column THEN THE SYSTEM SHALL reject the save. Floor access SHALL follow the stall's build roster.
+
+## REQ-429 - Guild-name bidding suggestions
+
+WHEN a player completes the guild argument of /em bidguild THE SYSTEM SHALL suggest the names of eligible guilds and quote names that need it. Explicit guild IDs and the existing single-eligible-guild default SHALL remain accepted.
+
+### Outbound Market sales delivery
+
+When the outbound sales destination and its dedicated signing key are configured, Market shall send bounded HTTPS pages from the public sales archive. While the receiver generation differs from the producer generation, Market shall send no sale page. After an unsuccessful or ambiguous delivery, Market shall start the next attempt by reading the receiver's committed cursor for the same generation.
+
+## REQ-434 - Staff stall inventory inspection
+
+WHEN a Helper or player with Market inspection permission requests a chest or barrel inside a registered stall, Market shall show a read-only snapshot even if the stall has blacklisted that player. The coordinates must resolve to a loaded block belonging exclusively to that stall. Market shall record the inspector, stall and block location in the server log after the preview opens. Regular stall entry and container access follow the existing stall policy.
+
+WHEN an active staff member or Helper enables `/stallaccess inspectmode` and right-clicks a chest or barrel inside one registered stall, Market shall open and audit the same read-only snapshot. Click inspection shall be disabled until explicitly enabled and shall clear on logout. Staff click inspection requires an active Staff Mode session. Helper click inspection requires Helper authorization and uses no Staff Mode session.
+
+## REQ-435 - Staff Mode entry to blacklisted stalls
+
+WHEN EnthusiaStaff confirms an active Staff Mode session for a player on the Market server, Market shall allow that player to walk or teleport into a stall with a current blacklist entry for them. The exception applies to entry only and expires with the Staff Mode session. Other entry restrictions and stall capabilities follow their existing policies.

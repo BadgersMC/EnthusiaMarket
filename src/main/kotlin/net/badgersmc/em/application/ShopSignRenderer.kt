@@ -1,9 +1,10 @@
 package net.badgersmc.em.application
 
+import net.badgersmc.em.interaction.MarketText
 import net.badgersmc.em.domain.shop.SignDirection
 import net.badgersmc.nexus.annotations.Service
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 
@@ -17,6 +18,8 @@ class ShopSignRenderer {
 
     private val minimessage = MiniMessage.miniMessage()
 
+    data class EnchantedBookLabel(val name: String, val suffix: String)
+
     /** [SELL]/[BUY]/[TRADE] header · `Nx material` · cost display · [Shop]. */
     fun lines(
         direction: SignDirection,
@@ -24,47 +27,96 @@ class ShopSignRenderer {
         sellAmount: Int,
         costDisplay: String,
         displayName: Component? = null,
+        enchantedBook: EnchantedBookLabel? = null,
     ): List<Component> {
         val headerTag = when (direction) {
-            SignDirection.BUY -> "gold"
-            SignDirection.TRADE -> "light_purple"
-            else -> "aqua"
+            SignDirection.BUY -> "#FFCF1F"
+            SignDirection.TRADE -> "#E4AB65"
+            else -> "#F2B66D"
         }
         val shadow = "<shadow:#000000:1>"
-        val itemName: Component = if (displayName != null) {
-            truncate(parseMiniMessageIfNeeded(displayName))
-        } else {
-            val truncated = if (sellMaterialName.length > 11) sellMaterialName.take(11) + "…" else sellMaterialName
-            Component.text(truncated, NamedTextColor.WHITE)
-        }
+        val quantity = "${sellAmount}x "
+        val availableWidth = WALL_SIGN_WIDTH - quantity.sumOf { glyphWidth(it.code, bold = false) }
+        val customName = displayName?.let(::parseMiniMessageIfNeeded)
+        val itemName = enchantedBook?.let { book ->
+            val nameWidth = availableWidth - book.suffix.sumOf { enchantmentGlyphWidth(it.code, false) }
+            fitItemName(Component.text(book.name, MarketText.cream), nameWidth, ::enchantmentGlyphWidth)
+                ?.append(Component.text(book.suffix, MarketText.cream))
+        } ?: customName?.let { fitItemName(it, availableWidth) }
+            ?: fitItemName(Component.text(sellMaterialName.replace('_', ' '), MarketText.cream), availableWidth)
+            ?: Component.text("item", MarketText.cream)
         // Escape user-provided strings to prevent MiniMessage injection
         val safeCost = minimessage.escapeTags(costDisplay)
         val safeDir = minimessage.escapeTags(direction.name)
         return listOf(
             minimessage.deserialize("$shadow<$headerTag>[$safeDir]</$headerTag></shadow>"),
-            minimessage.deserialize("$shadow<white>${sellAmount}x </white></shadow>")
+            minimessage.deserialize("$shadow<#FFF6E0>${quantity}</#FFF6E0></shadow>")
                 .append(itemName),
-            minimessage.deserialize("$shadow<gold>$safeCost</gold></shadow>"),
-            minimessage.deserialize("$shadow<gold>[Shop]</gold></shadow>"),
+            minimessage.deserialize("$shadow<#FFCF1F>$safeCost</#FFCF1F></shadow>"),
+            minimessage.deserialize("$shadow<#FFCF1F>[Shop]</#FFCF1F></shadow>"),
         )
     }
 
     /**
-     * Truncate the plain-text representation of [display] to [maxLen] characters followed
-     * by an ellipsis ("…"). The original [Component.style] is preserved on the truncated
-     * result.
-     *
-     * **Limitation:** truncation serializes the component to plain text via
-     * [PlainTextComponentSerializer] and reapplies only the root component's style.
-     * Styling from child components (e.g. per-word colors in a
-     * `Component.text("Red").append(Component.text("Blue", BLUE))` chain) is lost.
-     * Callers with rich nested styling should truncate at a higher level before
-     * constructing the multi-style component.
+     * Use a conservative default-font width so the client does not wrap the item
+     * off the sign after the quantity. Resource packs can override font metrics.
      */
-    private fun truncate(display: Component, maxLen: Int = 11): Component {
+    private fun fitItemName(
+        display: Component,
+        availableWidth: Int,
+        widthOf: (Int, Boolean) -> Int = ::glyphWidth,
+    ): Component? {
         val plain = PlainTextComponentSerializer.plainText().serialize(display)
-        if (plain.length <= maxLen) return display
-        return Component.text(plain.take(maxLen) + "…", display.style())
+        val singleLine = plain
+            .replace(UNPRINTABLE, "")
+            .replace(WHITESPACE, " ")
+            .trim()
+        if (singleLine.isEmpty()) return null
+
+        val codePoints = singleLine.codePoints().toArray()
+        val bold = hasBoldText(display)
+        if (codePoints.sumOf { widthOf(it, bold) } <= availableWidth) {
+            return if (singleLine == plain) display else Component.text(singleLine, display.style())
+        }
+
+        var remainingWidth = availableWidth - widthOf(ELLIPSIS.code, bold)
+        val shortened = StringBuilder()
+        for (codePoint in codePoints) {
+            remainingWidth -= widthOf(codePoint, bold)
+            if (remainingWidth < 0) break
+            shortened.appendCodePoint(codePoint)
+        }
+        if (shortened.isEmpty()) return null
+        return Component.text(shortened.toString().trimEnd() + ELLIPSIS, display.style())
+    }
+
+    private fun hasBoldText(component: Component): Boolean =
+        component.decoration(TextDecoration.BOLD) == TextDecoration.State.TRUE ||
+            component.children().any(::hasBoldText)
+
+    private fun glyphWidth(codePoint: Int, bold: Boolean): Int {
+        if (codePoint == ' '.code) return if (bold) 5 else 4
+        val regularWidth = when (codePoint) {
+            'l'.code -> 3
+            in 0x21..0x7E -> 6
+            ELLIPSIS.code -> 9
+            else -> 12
+        }
+        return regularWidth + if (bold) 1 else 0
+    }
+
+    private fun enchantmentGlyphWidth(codePoint: Int, bold: Boolean): Int = when (codePoint) {
+        'i'.code -> 2
+        'I'.code, 't'.code -> 4
+        'f'.code, 'k'.code -> 5
+        else -> glyphWidth(codePoint, bold)
+    }
+
+    private companion object {
+        const val WALL_SIGN_WIDTH = 90
+        const val ELLIPSIS = '…'
+        val UNPRINTABLE = Regex("[\\p{Cf}\\p{Co}\\p{Cc}&&[^\\s]]")
+        val WHITESPACE = Regex("[\\s\\p{Z}]+")
     }
 
     /**
@@ -96,8 +148,8 @@ class ShopSignRenderer {
     private fun hasStyledChildren(component: Component): Boolean {
         val s = component.style()
         return s.color() != null ||
-            s.hasDecoration(net.kyori.adventure.text.format.TextDecoration.BOLD) ||
-            s.hasDecoration(net.kyori.adventure.text.format.TextDecoration.ITALIC) ||
+            s.hasDecoration(TextDecoration.BOLD) ||
+            s.hasDecoration(TextDecoration.ITALIC) ||
             component.children().isNotEmpty()
     }
 }

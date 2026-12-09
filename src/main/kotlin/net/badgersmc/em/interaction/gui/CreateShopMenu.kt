@@ -8,6 +8,7 @@ import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.em.application.ShopFactory
 import net.badgersmc.em.application.ShopSignRenderer
+import net.badgersmc.em.interaction.linesForItem
 import net.badgersmc.em.domain.shop.Shop
 import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.domain.shop.SignDirection
@@ -84,7 +85,7 @@ class CreateShopMenu(
         )
         SignDirection.entries.forEachIndexed { idx, dir ->
             val mat = dirColors[dir] ?: Material.WHITE_STAINED_GLASS_PANE
-            val sel = if (dir == direction) " \u2714" else ""
+            val sel = if (dir == direction) " (Selected)" else ""
             pane.addItem(GuiItem(decorated(mat, lang.msg("gui.shop.create.dir_${dir.name.lowercase()}", "sel" to sel))) { event ->
                 event.isCancelled = true
                 direction = dir
@@ -276,8 +277,6 @@ class CreateShopMenu(
         val side = sign.getSide(Side.FRONT)
 
         val deserialized = try { ItemStackSerializer.deserialize(sellItemBase64) } catch (_: Exception) { null }
-        val sellMatName = deserialized?.type?.name?.lowercase() ?: "?"
-        val displayName = deserialized?.itemMeta?.displayName()
         val costDisplay = if (shop.direction == SignDirection.TRADE) {
             val costItem = try { ItemStackSerializer.deserialize(shop.costItem) } catch (_: Exception) { null }
             "${shop.costAmount}x ${costItem?.type?.name?.lowercase() ?: "?"}"
@@ -285,7 +284,7 @@ class CreateShopMenu(
             "${shop.costAmount}"
         }
 
-        signRenderer.lines(shop.direction, sellMatName, shop.sellAmount, costDisplay, displayName)
+        signRenderer.linesForItem(shop.direction, deserialized, shop.sellAmount, costDisplay)
             .forEachIndexed { i, c -> side.line(i, c) }
         return sign.update(true, false)
     }

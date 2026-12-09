@@ -11,6 +11,7 @@ import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.domain.stall.OwnerRef
 import net.badgersmc.em.domain.stall.OwnerType
 import net.badgersmc.em.domain.stall.Stall
+import net.badgersmc.em.domain.stall.StallConversionRecord
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.domain.stall.StallState
@@ -61,6 +62,7 @@ class StallSellbackService(
         val shopCount: Int,
         /** Number of prepaid periods being refunded — for UX clarity. */
         val refundedPeriods: Int,
+        val refundsOriginalPayers: Boolean = false,
     )
 
     sealed interface QuoteResult {
@@ -71,7 +73,7 @@ class StallSellbackService(
     }
 
     sealed interface ExecuteResult {
-        data class Sold(val refund: Long, val shopsWiped: Int) : ExecuteResult
+        data class Sold(val refund: Long, val shopsWiped: Int, val refundQueued: Boolean = false) : ExecuteResult
         data object NotFound : ExecuteResult
         data object NotAuthorised : ExecuteResult
         data object NotOwned : ExecuteResult
@@ -83,9 +85,13 @@ class StallSellbackService(
         if (stall.state !in OWNERSHIP_STATES) return QuoteResult.NotOwned
         if (!stall.canManage(actor, guildProvider)) return QuoteResult.NotAuthorised
 
-        val (refund, periods) = computeRefund(stall)
+        val converted = convertedTenancy(stall)
+        val (refund, periods) = if (converted == null) computeRefund(stall) else {
+            val payments = originalPayerRefunds(stall, converted)
+            payments.first.values.sum() to payments.second
+        }
         val shopCount = shops.findByStall(stallId.value).size
-        return QuoteResult.Ok(Quote(stall, refund, shopCount, periods))
+        return QuoteResult.Ok(Quote(stall, refund, shopCount, periods, converted != null && refund > 0))
     }
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -97,28 +103,28 @@ class StallSellbackService(
             return ExecuteResult.Rejected("This stall is temporarily unavailable")
         }
 
-        val (refund, _) = computeRefund(stall)
+        val converted = convertedTenancy(stall)
+        val refunds = converted?.let { originalPayerRefunds(stall, it).first }
+        val refund = refunds?.values?.sum() ?: computeRefund(stall).first
         val boundShops = shops.findByStall(stallId.value)
 
         // Reset stall to UNOWNED FIRST — ownership durable before money moves.
         val previousState = stall.state
         try {
-            val cleared = stall.copy(
-                state = StallState.UNOWNED,
-                owner = OwnerRef.unowned(),
-                ownerSince = null,
-                winningBid = 0L,
-                members = emptySet(),
-                nextRentAt = null,
-            )
-            stalls.save(cleared)
+            if (refunds != null) {
+                if (!stalls.sellbackWithRefunds(stall, refunds)) {
+                    return ExecuteResult.Rejected("The stall changed. Request a new sellback quote.")
+                }
+            } else {
+                resetStall(stall, refund)
+            }
 
         } catch (e: Exception) {
             return ExecuteResult.Rejected("Stall reset failed; contact an admin")
         }
 
         // Pay refund. If deposit fails, rollback stall to previous state.
-        val paid = refund == 0L || runCatching {
+        val paid = refunds != null || refund == 0L || runCatching {
             if (stall.owner.type == OwnerType.GUILD) guildProvider.bankDeposit(stall.owner.id, refund)
             else economy.deposit(UUID.fromString(stall.owner.id), refund)
         }.getOrDefault(false)
@@ -135,6 +141,11 @@ class StallSellbackService(
             } catch (_: Exception) { }
             return ExecuteResult.Rejected("Failed to deposit refund of $refund to your account")
         }
+
+        if (refunds != null) runCatching { stalls.onExternalStateCommit(stall.id) }
+            .onFailure { log.warning("Sellback projection refresh failed for ${stallId.value}: ${it.message}") }
+        if (refunds == null && refund > 0) runCatching { stalls.finishSellbackAccess(stall) }
+            .onFailure { log.warning("Sellback access cleanup failed for ${stallId.value}: ${it.message}") }
 
         runCatching { ipLimiter.releaseStallByOwnerId(stall.owner.id) }
             .onFailure { log.warning("Sellback IP projection cleanup failed: ${it.message}") }
@@ -196,37 +207,65 @@ class StallSellbackService(
             }
         }
 
-        return ExecuteResult.Sold(refund, wiped)
+        return ExecuteResult.Sold(refund, wiped, refunds != null && refund > 0)
+    }
+
+    private fun resetStall(stall: Stall, refund: Long) {
+        val cleared = stall.copy(
+            state = StallState.UNOWNED, owner = OwnerRef.unowned(), ownerSince = null,
+            winningBid = 0, members = emptySet(), nextRentAt = null,
+        )
+        if (refund > 0) stalls.savePendingSellback(cleared) else stalls.save(cleared)
+    }
+
+    private fun convertedTenancy(stall: Stall) =
+        stalls.conversionRecord(stall.id)?.takeIf { it.ownerSince == stall.ownerSince }
+
+    private fun originalPayerRefunds(
+        stall: Stall, conversion: StallConversionRecord,
+        now: Instant = Instant.now(),
+    ): Pair<Map<OwnerRef, Long>, Int> {
+        val periods = refundablePeriods(stall, now)
+        if (periods == 0) return emptyMap<OwnerRef, Long>() to 0
+        val receipts = stalls.futureRentReceipts(stall, now).take(periods)
+        val refunds = receipts.groupingBy { it.payer }.fold(0L) { total, receipt -> total + receipt.amount }.toMutableMap()
+        // Legacy prepayments have no dated receipts. Preserve the first owner's existing refund entitlement.
+        val estimated = (periods - receipts.size) * stall.rentPerDay
+        if (estimated > 0) refunds.merge(conversion.originalOwner, estimated, Long::plus)
+        return refunds to periods
     }
 
     /**
      * Refund = whole periods of prepayment beyond the current one,
-     * priced at `rentTerms.dailyRent(winningBid)` (or the floor of 1
-     * applied in the rent-extension flow).
+     * valued from receipts for this tenancy. Periods without receipts use
+     * the recorded renewal rate.
      *
      * The "current" period (today) is non-refundable — owner already
      * had the use of it. A stall with `nextRentAt <= now` has no
      * prepayment to refund.
      */
-    private fun computeRefund(stall: Stall): Pair<Long, Int> {
+    internal fun computeRefund(stall: Stall): Pair<Long, Int> {
         val now = Instant.now()
-        val nextRent = stall.nextRentAt ?: return 0L to 0
+        val refundable = refundablePeriods(stall, now)
+        if (refundable == 0) return 0L to 0
+        val payments = stalls.futureRentPayments(stall, now).take(refundable)
+        val refund = payments.sum() + (refundable - payments.size) * stall.rentPerDay
+        return refund to refundable
+    }
+
+    private fun refundablePeriods(stall: Stall, now: Instant): Int {
+        val nextRent = stall.nextRentAt ?: return 0
         val remaining = Duration.between(now, nextRent)
-        if (remaining.isZero || remaining.isNegative) return 0L to 0
+        if (remaining.isZero || remaining.isNegative) return 0
 
         val interval = collectionInterval()
-        if (interval.isZero || interval.isNegative) return 0L to 0
+        if (interval.seconds <= 0L) return 0
 
         // Whole periods of prepayment (current period inclusive), then
         // subtract one for the non-refundable current period.
         // Use ceiling division to correctly count partial periods.
         val periodsTotal = ceil(remaining.seconds.toDouble() / interval.seconds).toInt()
-        val refundable = (periodsTotal - 1).coerceAtLeast(0)
-        if (refundable <= 0) return 0L to 0
-
-        val perPeriod = stall.rentTerms.dailyRent(stall.winningBid)
-            .let { if (stall.winningBid > 0L) maxOf(it, 1L) else it }
-        return (refundable * perPeriod) to refundable
+        return (periodsTotal - 1).coerceAtLeast(0)
     }
 
     private fun collectionInterval(): Duration = try {

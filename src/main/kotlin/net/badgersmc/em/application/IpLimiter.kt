@@ -25,6 +25,7 @@ class IpLimiter(private val config: EnthusiaMarketConfig) {
         internal val ip: String,
         internal val target: String,
         internal val newlyAcquired: Boolean,
+        internal val previousOwner: String? = null,
     ) {
         internal enum class Kind { AUCTION, STALL }
     }
@@ -80,12 +81,28 @@ class IpLimiter(private val config: EnthusiaMarketConfig) {
         return Attempt(existing == null, if (existing == null) Reservation(Reservation.Kind.STALL, ip, ownerId, true) else null)
     }
 
-    /** Roll back only the exact binding newly created by the failed operation. */
+    /** Reserve the destination for a conversion by the existing holder of this IP. */
+    fun transferStall(ip: String, previousOwner: String, target: String): Attempt {
+        if (!config.ipLimiter.oneStallPerIp) return Attempt(true, null)
+        var reservation: Reservation? = null
+        stallOwners.compute(ip) { _, existing ->
+            if (existing != null && existing != previousOwner) return@compute existing
+            reservation = Reservation(Reservation.Kind.STALL, ip, target, true, existing)
+            target
+        }
+        return Attempt(reservation != null, reservation)
+    }
+
+    /** Roll back only the exact binding created by the failed operation. */
     fun rollback(reservation: Reservation?) {
         if (reservation?.newlyAcquired != true) return
         when (reservation.kind) {
             Reservation.Kind.AUCTION -> auctionBindings.remove(reservation.ip, reservation.target)
-            Reservation.Kind.STALL -> stallOwners.remove(reservation.ip, reservation.target)
+            Reservation.Kind.STALL -> {
+                val previous = reservation.previousOwner
+                if (previous == null) stallOwners.remove(reservation.ip, reservation.target)
+                else stallOwners.replace(reservation.ip, reservation.target, previous)
+            }
         }
     }
 

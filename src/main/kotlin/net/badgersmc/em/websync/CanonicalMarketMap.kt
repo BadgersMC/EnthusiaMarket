@@ -14,29 +14,29 @@ class CanonicalMarketMap private constructor(
     val stalls: Map<String, CanonicalStall>,
     val provenance: CanonicalProvenance,
 ) {
-    /** Stable-sorted canonical stall identifiers (e.g. stall1..stall71). */
+    /** Stable-sorted canonical stall identifiers (stall1 through stall50). */
     val stallIds: List<String> = stalls.keys.sortedBy { it.removePrefix("stall").toInt() }
     val stallCount: Int get() = stalls.size
 
     fun validate(): List<String> {
-        val expected = (1..stallCount).map { "stall$it" }.toSet()
+        val expected = (1..WINTER_STALL_COUNT).map { "stall$it" }.toSet()
         val errors = mutableListOf<String>()
         if (stalls.keys != expected) errors += "canonical_ids"
-        if (stalls.size != stallCount || provenance.recordCount != stallCount) errors += "canonical_count"
+        if (stallCount != WINTER_STALL_COUNT || provenance.recordCount != WINTER_STALL_COUNT) errors += "canonical_count"
         if (provenance.mapperCommit != MAPPER_COMMIT || provenance.sourceSha256 != SOURCE_SHA256 ||
             provenance.approvedPolygonFingerprint != POLYGON_FINGERPRINT
         ) errors += "canonical_provenance"
         if (stalls.values.any { !it.buildingId.matches(Regex("building-[1-9][0-9]*")) || it.floor !in -64..1024 }) {
             errors += "canonical_values"
         }
-        if (!stalls.containsKey("stall60") || !stalls.containsKey("stall62")) errors += "canonical_duplicate_keys"
         return errors
     }
 
     companion object {
-        const val MAPPER_COMMIT = "f35e53c22d30191546330ba84bcefd839cc65ee7"
-        const val SOURCE_SHA256 = "ac49bd18f335f453e7c788d16a53fae22f1fd4187227660baec3134c433cb302"
-        const val POLYGON_FINGERPRINT = "6f6d926c79fecbcf250043aab2445dccc94c60d92ff70bc042ac8b4650f5b2d8"
+        const val WINTER_STALL_COUNT = 50
+        const val MAPPER_COMMIT = "62cf57e1d50b52482c4635e799f0153c0141483e"
+        const val SOURCE_SHA256 = "3fc22c55fcfc502ce069b0d105bcaaa0745faa7eb0d1d58a7d5c3da0baaf3bc0"
+        const val POLYGON_FINGERPRINT = "6e616f95109895fc65fd882b9d9e3b9383080eab517978496db48b2d6a80e4c8"
 
         fun load(classLoader: ClassLoader = CanonicalMarketMap::class.java.classLoader): CanonicalMarketMap {
             val stallsJson = classLoader.getResourceAsStream("market/canonical-market-stalls.json")
