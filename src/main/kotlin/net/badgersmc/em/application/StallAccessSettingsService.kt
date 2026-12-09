@@ -66,6 +66,18 @@ class StallAccessSettingsService(
         }
     }
 
+    fun mayReleaseMobBucket(stall: Stall, actor: UUID): Boolean {
+        val id = stall.id.value
+        if (stall.state !in ACTIVE_STATES || id in uncertain || !index.isFresh(id) || gate.isStallLocked(id)) return false
+        val policy = current(stall)
+        if (!policy.allowMobBuckets || actor in policy.blacklist) return false
+        return when (stall.owner.type) {
+            OwnerType.SOLO -> stall.owner.id == actor.toString()
+            OwnerType.GUILD -> guildMemberAllows(stall, actor, StallCapability.STOCK)
+            OwnerType.NONE -> false
+        }
+    }
+
     private fun soloMember(stall: Stall, actor: UUID): Boolean = stall.owner.id == actor.toString() || actor in stall.members
 
     /** Command-only reconciliation after an uncertain commit; never invoked by event checks. */

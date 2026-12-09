@@ -365,3 +365,9 @@ The separate floor editor uses the existing WorldGuard interior as its boundary.
 ## Guild-name bidding suggestions (REQ-429)
 
 The guild argument of /em bidguild uses Brigadier's quotable string grammar. The suggestion provider reads eligible guild names from the auction service, filters prefixes case-insensitively, and escapes names for that argument. The existing resolution and guild-bank authorization handle the submitted name or UUID, and the optional argument still defaults to the player's sole eligible guild.
+
+## REQ-436 - Owner mob buckets
+
+The settings repository stores an owner-scoped boolean with a default of true for existing and new tenancies. The existing settings editor checks the current ownership, guild permission and revision. The bucket guard validates the destination before emptying, then pairs the authorized interaction with the matching Paper spawn. Transient WorldGuard regions follow editable stall geometry and are removed on shutdown. Unpaired spawns are evaluated against the original region policy, and entity caps are checked before bucket consumption.
+
+Paper can put water in the adjacent block and still spawn the mob at the clicked liquid container. The stall guard checks the fluid destination and possible mob spawn positions against the same editable stall before emptying. A full-height collision can lift the mob into the block above, so that position must also pass the same checks when relevant.
