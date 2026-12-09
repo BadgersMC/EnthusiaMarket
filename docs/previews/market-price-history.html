@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market price history preview</title>
+<style>
+  :root { color-scheme: dark; font: 17px system-ui, sans-serif; background: #1d1b17; color: #fff6e0; }
+  main { max-width: 34rem; margin: 8vh auto; padding: 1.25rem; }
+  h1 { font-size: 1.65rem; }
+  label { display: block; margin-bottom: .4rem; }
+  select { width: 100%; min-height: 3rem; font: inherit; padding: .5rem; }
+  section { margin-top: 1rem; border: 3px solid #704899; background: #15091e; padding: 1rem; }
+  h2 { margin: 0 0 .55rem; font-size: 1.2rem; color: #b5dca0; }
+  p { margin: .3rem 0; }
+  strong { color: #ffcf1f; }
+  small { display: block; margin-top: 1rem; line-height: 1.5; }
+</style>
+<main>
+  <h1>Diamond price history</h1>
+  <label for="history">Completed sales</label>
+  <select id="history">
+    <option value="sales">Two sales in the last 24 hours</option>
+    <option value="none">No sales in the last 24 hours</option>
+  </select>
+  <section aria-live="polite">
+    <h2>Market Price</h2>
+    <div id="sales">
+      <p>Avg: <strong>25.0</strong> (2 trades)</p>
+      <p>24h: <strong>▲ 25.0%</strong></p>
+      <p>7d: no data</p>
+      <p>30d: no data</p>
+    </div>
+    <div id="none" hidden>
+      <p>Avg listing: <strong>69.4</strong> (23 shops)</p>
+      <p>No price history yet</p>
+    </div>
+  </section>
+  <small>Simulated tooltip. The sale figures come from the regression test and the listing example comes from the report. No live Market data is displayed.</small>
+</main>
+<script>
+  const historySelect = document.querySelector('#history');
+  historySelect.addEventListener('change', () => {
+    document.querySelector('#sales').hidden = historySelect.value !== 'sales';
+    document.querySelector('#none').hidden = historySelect.value !== 'none';
+  });
+</script>
+</html>

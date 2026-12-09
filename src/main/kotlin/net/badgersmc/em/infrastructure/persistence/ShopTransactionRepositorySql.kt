@@ -218,7 +218,7 @@ class ShopTransactionRepositorySql(private val ds: DataSource) : ShopTransaction
             c.prepareStatement(
                 """SELECT CAST(SUM(total_price) AS REAL) / SUM(quantity), COUNT(*)
                    FROM shop_transactions
-                   WHERE item = ? AND direction = 'SELL'
+                   WHERE UPPER(item) = ? AND direction = 'SELL'
                      AND created_at >= ? AND created_at < ?"""
             ).use { ps ->
                 ps.setString(1, item.uppercase())

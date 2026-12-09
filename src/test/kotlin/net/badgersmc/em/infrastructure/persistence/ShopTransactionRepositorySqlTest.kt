@@ -1,5 +1,6 @@
 package net.badgersmc.em.infrastructure.persistence
 
+import net.badgersmc.em.application.PriceTickerService
 import net.badgersmc.em.domain.shop.ShopTransaction
 import net.badgersmc.em.domain.shop.ShopSaleAttribution
 import net.badgersmc.em.domain.shop.ShopHistoryWindow
@@ -34,6 +35,22 @@ class ShopTransactionRepositorySqlTest {
         shopId = 1, owner = owner, buyer = UUID.randomUUID(), direction = SignDirection.SELL,
         item = "diamond", quantity = 5, totalPrice = 100, createdAt = createdAt, notified = notified,
     )
+
+    @Test fun `diamond ticker counts recorded sales regardless of material casing`() {
+        val repo = ShopTransactionRepositorySql(ds)
+        val now = System.currentTimeMillis()
+        val sale = tx(UUID.randomUUID(), now - 1_000)
+        repo.record(sale)
+        repo.record(sale.copy(item = "DIAMOND", quantity = 1, totalPrice = 50))
+        repo.record(sale.copy(item = "diamond_block"))
+        repo.record(sale.copy(direction = SignDirection.BUY))
+        repo.record(sale.copy(createdAt = now - 25 * 60 * 60 * 1_000L))
+
+        val ticker = kotlin.test.assertNotNull(PriceTickerService.compute("DIAMOND", repo))
+        assertEquals(25.0, ticker.avgPrice)
+        assertEquals(2, ticker.sampleCount)
+        assertEquals(25.0, ticker.change24h)
+    }
 
     @Test fun `historical sale attribution survives persistence`() {
         val repo = ShopTransactionRepositorySql(ds)
