@@ -86,9 +86,6 @@ internal class StallMobBucketGuard(
             existing.maximumPoint == candidate.maximumPoint && existing.points == candidate.points
     }
 
-    private fun regionManager(world: World): RegionManager? =
-        WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world))
-
     private fun overlay(source: ProtectedRegion): ProtectedRegion? {
         val id = PREFIX + source.id
         val region = when (source) {
@@ -134,29 +131,6 @@ internal class StallMobBucketGuard(
         if (!permitted(fluid, actor)) return false
         if (targets.any { editableStallAt(it) != stall || !permitted(it, actor) }) return false
         return targets.all { worldGuardAllowsSpawn(it, type) }
-    }
-
-    private fun worldGuardAllowsSpawn(location: Location, type: EntityType): Boolean {
-        val world = location.world ?: return false
-        val global = WorldGuard.getInstance().platform.globalStateManager
-        if (global.activityHaltToggle) return false
-        val config = global.get(BukkitAdapter.adapt(world))
-        if (worldBlocksType(config, type)) return false
-        return !checksRegionSpawns(global.useRegionsCreatureSpawnEvent, config) || regionAllowsSpawn(location, type)
-    }
-
-    private fun worldBlocksType(config: WorldConfiguration, type: EntityType): Boolean =
-        BukkitAdapter.adapt(type)?.let { it in config.blockCreatureSpawn } == true
-
-    private fun checksRegionSpawns(enabled: Boolean, config: WorldConfiguration): Boolean =
-        enabled && config.useRegions
-
-    private fun regionAllowsSpawn(location: Location, type: EntityType): Boolean {
-        val platform = WorldGuard.getInstance().platform
-        val query = platform.regionContainer.createQuery().getApplicableRegions(BukkitAdapter.adapt(location))
-        if (!query.testState(null, Flags.MOB_SPAWNING)) return false
-        val entity = BukkitAdapter.adapt(type) ?: return true
-        return entity !in query.queryValue(null, Flags.DENY_SPAWN).orEmpty()
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -210,17 +184,6 @@ internal class StallMobBucketGuard(
         return release
     }
 
-    private fun requiresOriginalSpawnPolicy(event: CreatureSpawnEvent, world: World): Boolean {
-        val global = WorldGuard.getInstance().platform.globalStateManager
-        val config = global.get(BukkitAdapter.adapt(world))
-        return checksRegionSpawns(global.useRegionsCreatureSpawnEvent, config) && !bypassesRegionSpawnPolicy(event, config)
-    }
-
-    private fun bypassesRegionSpawnPolicy(event: CreatureSpawnEvent, config: WorldConfiguration): Boolean {
-        if (!config.blockPluginSpawning && Entities.isPluginSpawning(event.spawnReason)) return true
-        return config.allowTamedSpawns && (event.entity as? Tameable)?.isTamed == true
-    }
-
     override fun close() {
         overlays.forEach { (manager, owned) -> owned.values.toList().forEach { remove(manager, owned, it) } }
         overlays.clear()
@@ -257,4 +220,41 @@ internal class StallMobBucketGuard(
             Material.TROPICAL_FISH_BUCKET to EntityType.TROPICAL_FISH,
         )
     }
+}
+
+private fun regionManager(world: World): RegionManager? =
+    WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world))
+
+private fun worldGuardAllowsSpawn(location: Location, type: EntityType): Boolean {
+    val world = location.world ?: return false
+    val global = WorldGuard.getInstance().platform.globalStateManager
+    if (global.activityHaltToggle) return false
+    val config = global.get(BukkitAdapter.adapt(world))
+    if (worldBlocksType(config, type)) return false
+    return !checksRegionSpawns(global.useRegionsCreatureSpawnEvent, config) || regionAllowsSpawn(location, type)
+}
+
+private fun worldBlocksType(config: WorldConfiguration, type: EntityType): Boolean =
+    BukkitAdapter.adapt(type)?.let { it in config.blockCreatureSpawn } == true
+
+private fun checksRegionSpawns(enabled: Boolean, config: WorldConfiguration): Boolean =
+    enabled && config.useRegions
+
+private fun regionAllowsSpawn(location: Location, type: EntityType): Boolean {
+    val platform = WorldGuard.getInstance().platform
+    val query = platform.regionContainer.createQuery().getApplicableRegions(BukkitAdapter.adapt(location))
+    if (!query.testState(null, Flags.MOB_SPAWNING)) return false
+    val entity = BukkitAdapter.adapt(type) ?: return true
+    return entity !in query.queryValue(null, Flags.DENY_SPAWN).orEmpty()
+}
+
+private fun requiresOriginalSpawnPolicy(event: CreatureSpawnEvent, world: World): Boolean {
+    val global = WorldGuard.getInstance().platform.globalStateManager
+    val config = global.get(BukkitAdapter.adapt(world))
+    return checksRegionSpawns(global.useRegionsCreatureSpawnEvent, config) && !bypassesRegionSpawnPolicy(event, config)
+}
+
+private fun bypassesRegionSpawnPolicy(event: CreatureSpawnEvent, config: WorldConfiguration): Boolean {
+    if (!config.blockPluginSpawning && Entities.isPluginSpawning(event.spawnReason)) return true
+    return config.allowTamedSpawns && (event.entity as? Tameable)?.isTamed == true
 }
