@@ -74,9 +74,15 @@ class ShopSearchService {
             MarketSearchQuery.Mode.ITEM -> item.type.name == query.term
             MarketSearchQuery.Mode.CATEGORY -> SearchCategoryMaterials.matches(requireNotNull(query.category), item.type)
             MarketSearchQuery.Mode.AUTO -> matchesAutomaticQuery(item, query, potion)
+            else -> matchesVariant(item, query, potion)
+        }
+
+    private fun matchesVariant(item: ItemStack, query: MarketSearchQuery, potion: MarketPotionSearch?): Boolean =
+        when (query.mode) {
             MarketSearchQuery.Mode.ENCHANTMENT -> matchesBook(item, query.bookEnchantment)
             MarketSearchQuery.Mode.POTION -> potion?.matches(item) == true
             MarketSearchQuery.Mode.DISC -> item.type.name == query.discMaterial
+            else -> false
         }
 
     private fun matchesAutomaticQuery(item: ItemStack, query: MarketSearchQuery, potion: MarketPotionSearch?): Boolean =

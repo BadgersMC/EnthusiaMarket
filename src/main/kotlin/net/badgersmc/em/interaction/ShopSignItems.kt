@@ -8,6 +8,7 @@ import net.kyori.adventure.text.Component
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.EnchantmentStorageMeta
 import org.bukkit.inventory.meta.PotionMeta
+import org.bukkit.potion.PotionEffect
 
 internal fun ShopSignRenderer.linesForItem(
     direction: SignDirection,
@@ -38,11 +39,14 @@ private fun potionSignLabel(meta: PotionMeta): ShopSignRenderer.CompactItemLabel
     val custom = meta.customEffects
     val primary = custom.firstOrNull()?.takeIf { base in setOf("water", "awkward", "mundane", "thick") }
     val key = primary?.type?.key?.key ?: base.removePrefix("long_").removePrefix("strong_")
-    val level = primary?.let { it.amplifier + 1 } ?: if (base.startsWith("strong_")) 2 else 1
+    val level = potionLevel(base, primary)
     val extraEffects = custom.size - if (primary != null) 1 else 0
     val suffix = potionSuffix(level, base.startsWith("long_"), extraEffects)
     return ShopSignRenderer.CompactItemLabel(EnchantmentText.name(key), suffix)
 }
+
+private fun potionLevel(base: String, primary: PotionEffect?): Int =
+    primary?.let { it.amplifier + 1 } ?: if (base.startsWith("strong_")) 2 else 1
 
 private fun potionSuffix(level: Int, extended: Boolean, extraEffects: Int): String = buildString {
     if (level > 1) append(' ').append(EnchantmentText.level(level))
