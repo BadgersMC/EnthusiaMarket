@@ -8,15 +8,18 @@ data class MarketSearchQuery(
     val term: String,
     val mode: Mode,
     val bookEnchantment: BookEnchantment? = null,
+    val potion: MarketPotionSearch? = null,
 ) {
-    enum class Mode { AUTO, ITEM, CATEGORY, ENCHANTMENT }
+    enum class Mode { AUTO, ITEM, CATEGORY, ENCHANTMENT, POTION, DISC }
 
     data class BookEnchantment(val key: NamespacedKey, val level: Int?)
 
     val category: SearchCategory? = SearchCategory.resolve(term)
+    internal val discMaterial = term.takeIf { mode == Mode.AUTO || mode == Mode.DISC }
+        ?.let(MusicDiscTitle::materialName)
     val tickerItem: String? get() = when (mode) {
         Mode.ITEM -> term
-        Mode.CATEGORY, Mode.ENCHANTMENT -> null
+        Mode.CATEGORY, Mode.ENCHANTMENT, Mode.POTION, Mode.DISC -> null
         Mode.AUTO -> term.takeIf { category == null }
     }
 
@@ -27,15 +30,26 @@ data class MarketSearchQuery(
             val prefix = normalized.substringBefore(':', "")
             val mode = MODES[prefix] ?: return null
             val term = normalized.substringAfter(':', normalized).removePrefix("MINECRAFT:")
-            if (mode == Mode.ENCHANTMENT) {
-                val enchantment = parseEnchantment(input.substringAfter(':').trim()) ?: return null
-                return MarketSearchQuery(term, mode, enchantment)
+            return when (mode) {
+                Mode.DISC -> MarketSearchQuery(term, mode).takeIf { it.discMaterial != null }
+                Mode.POTION -> MarketPotionSearch.parse(input.substringAfter(':'))
+                    ?.let { MarketSearchQuery(term, mode, potion = it) }
+                Mode.ENCHANTMENT -> parseEnchantment(input.substringAfter(':').trim())
+                    ?.let { MarketSearchQuery(term, mode, it) }
+                else -> parseGeneral(term, input, mode)
             }
-            if (term.length < MIN_LENGTH || ':' in term) return null
+        }
+
+        private fun parseGeneral(term: String, input: String, mode: Mode): MarketSearchQuery? {
+            if (':' in term) return null
+            if (term.length < MIN_LENGTH && !isNumberedDisc(term, mode)) return null
             val enchantment = if (mode == Mode.AUTO) parseEnchantment(input) else null
-            val query = MarketSearchQuery(term, mode, enchantment)
+            val potion = if (mode == Mode.AUTO) MarketPotionSearch.parse(input) else null
+            val query = MarketSearchQuery(term, mode, enchantment, potion)
             return query.takeUnless { mode == Mode.CATEGORY && it.category == null }
         }
+
+        private fun isNumberedDisc(term: String, mode: Mode) = mode == Mode.AUTO && term == "5"
 
         private fun parseEnchantment(input: String): BookEnchantment? {
             val levelSuffix = LEVEL_SUFFIX.find(input)
@@ -46,7 +60,7 @@ data class MarketSearchQuery(
             return BookEnchantment(key, level)
         }
 
-        private fun parseLevel(text: String): Int? {
+        internal fun parseLevel(text: String): Int? {
             val roman = text.uppercase(Locale.ROOT)
             if (!ROMAN_NUMBER.matches(roman)) return text.toIntOrNull()?.takeIf { it > 0 }
 
@@ -62,7 +76,7 @@ data class MarketSearchQuery(
 
         private const val MIN_LENGTH = 2
         private val MODES = mapOf("" to Mode.AUTO, "ITEM" to Mode.ITEM,
-            "CATEGORY" to Mode.CATEGORY, "MINECRAFT" to Mode.ITEM, "ENCHANT" to Mode.ENCHANTMENT)
+            "CATEGORY" to Mode.CATEGORY, "MINECRAFT" to Mode.ITEM, "ENCHANT" to Mode.ENCHANTMENT, "POTION" to Mode.POTION, "DISC" to Mode.DISC)
         private val WHITESPACE = Regex("\\s+")
         private val LEVEL_SUFFIX = Regex("\\s+([+-]?[0-9]+|[IVXLCDM]+)$", RegexOption.IGNORE_CASE)
         private val ROMAN_NUMBER = Regex("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")

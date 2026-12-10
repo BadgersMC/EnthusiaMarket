@@ -11,6 +11,8 @@ import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.player.PlayerBucketEmptyEvent
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.EntityDeathEvent
@@ -61,17 +63,38 @@ class EntityLimitListener(
             counter: StallEntityCounter,
             rescan: (String) -> Map<String, Int>,
         ): Boolean {
-            if (counter.wouldExceedTypeCap(stallId, type, group.capFor(type), rescan)) return true
-            if (group.appliesTotalTo(type) && counter.wouldExceedTotal(stallId, group.total, rescan)) return true
+            if (counter.exceedsLimit(stallId, type, group, rescan)) return true
             counter.increment(stallId, type)
             return false
         }
+
+        private fun StallEntityCounter.exceedsLimit(
+            stallId: String,
+            type: String,
+            group: EntityLimitGroup,
+            rescan: (String) -> Map<String, Int>,
+        ): Boolean =
+            wouldExceedTypeCap(stallId, type, group.capFor(type), rescan) ||
+                (group.appliesTotalTo(type) && wouldExceedTotal(stallId, group.total, rescan))
     }
 
     @EventHandler
     fun onCreatureSpawn(event: CreatureSpawnEvent) {
         if (event.spawnReason !in PLAYER_REASONS) return
         if (checkAndMaybeCancel(event.location, event.entityType.name)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onMobBucketEmpty(event: PlayerBucketEmptyEvent) {
+        val type = StallMobBucketGuard.bucketEntities[event.bucket] ?: return
+        if (checkAndMaybeCancel(event.block.location, type.name, count = false)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun countMobBucket(event: CreatureSpawnEvent) {
+        if (event.spawnReason != CreatureSpawnEvent.SpawnReason.BUCKET) return
+        val stallId = resolveStall(event.location) ?: return
+        counter.increment(stallId, event.entityType.name.lowercase(java.util.Locale.ROOT))
     }
 
     @EventHandler
@@ -90,13 +113,14 @@ class EntityLimitListener(
         counter.decrement(stallId, event.entityType.name.lowercase(java.util.Locale.ROOT))
     }
 
-    private fun checkAndMaybeCancel(loc: Location, entityTypeName: String): Boolean {
+    private fun checkAndMaybeCancel(loc: Location, entityTypeName: String, count: Boolean = true): Boolean {
         val stallId = resolveStall(loc) ?: return false
         val stall = stalls.findById(StallId(stallId)) ?: return false
         val baseGroup = EntityLimitConfig.groupFor(groups, stall.kind)
         val group = baseGroup.mergeExtras(stall.extraTotal, stall.extraEntities)
         val type = entityTypeName.lowercase(java.util.Locale.ROOT)
-        return decide(stallId, type, group, counter, ::scanCounts)
+        if (count) return decide(stallId, type, group, counter, ::scanCounts)
+        return counter.exceedsLimit(stallId, type, group, ::scanCounts)
     }
 
     private fun resolveStall(loc: Location): String? {

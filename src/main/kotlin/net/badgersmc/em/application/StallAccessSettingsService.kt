@@ -31,9 +31,11 @@ class StallAccessSettingsService(
         ?.takeIf { stall.state in ACTIVE_STATES && it.ownershipKey == StallAccessSettings.ownershipKey(stall) }
         ?: StallAccessSettings.defaults(stall)
 
-    fun mayManage(stall: Stall, actor: UUID): Boolean = stall.id.value !in uncertain &&
-        index.isFresh(stall.id.value) && !gate.isStallLocked(stall.id.value) &&
-        stall.state in ACTIVE_STATES && ownerAllowsManagement(stall, actor)
+    fun mayManage(stall: Stall, actor: UUID): Boolean =
+        accessIsCurrent(stall.id.value) && stall.state in ACTIVE_STATES && ownerAllowsManagement(stall, actor)
+
+    private fun accessIsCurrent(id: String): Boolean =
+        id !in uncertain && index.isFresh(id) && !gate.isStallLocked(id)
 
     private fun ownerAllowsManagement(stall: Stall, actor: UUID): Boolean = when (stall.owner.type) {
         OwnerType.NONE -> false
@@ -64,6 +66,19 @@ class StallAccessSettingsService(
             runCatching { refreshIfUncertain(id) }
             throw failure
         }
+    }
+
+    fun mayReleaseMobBucket(stall: Stall, actor: UUID): Boolean {
+        if (stall.state !in ACTIVE_STATES || !accessIsCurrent(stall.id.value)) return false
+        val policy = current(stall)
+        if (!policy.allowMobBuckets || actor in policy.blacklist) return false
+        return ownsBucketRelease(stall, actor)
+    }
+
+    private fun ownsBucketRelease(stall: Stall, actor: UUID): Boolean = when (stall.owner.type) {
+        OwnerType.SOLO -> stall.owner.id == actor.toString()
+        OwnerType.GUILD -> guildMemberAllows(stall, actor, StallCapability.STOCK)
+        OwnerType.NONE -> false
     }
 
     private fun soloMember(stall: Stall, actor: UUID): Boolean = stall.owner.id == actor.toString() || actor in stall.members

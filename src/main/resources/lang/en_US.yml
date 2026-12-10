@@ -774,6 +774,8 @@ stall_access:
   potions:
     incoming: 'Incoming splash/lingering potions: {state}'
     name: Incoming splash/lingering potions
+  mob_buckets:
+    name: Owner mob buckets
   blacklist:
     none: No blocked players
     add: Add a blocked player (click for command)
@@ -794,7 +796,7 @@ stall_access:
   guide:
     flags:
       name: Visitor access
-      lore: Choose what visitors may do in this stall. Owners and trusted members always have full access.
+      lore: Choose visitor permissions and whether eligible stall owners can release bucketed mobs.
     ally:
       lore: Choose what members of this allied guild may do in your stall.
     allies:

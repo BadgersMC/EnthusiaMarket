@@ -18,7 +18,7 @@ class ShopSignRenderer {
 
     private val minimessage = MiniMessage.miniMessage()
 
-    data class EnchantedBookLabel(val name: String, val suffix: String)
+    data class CompactItemLabel(val name: String, val suffix: String)
 
     /** [SELL]/[BUY]/[TRADE] header · `Nx material` · cost display · [Shop]. */
     fun lines(
@@ -27,7 +27,7 @@ class ShopSignRenderer {
         sellAmount: Int,
         costDisplay: String,
         displayName: Component? = null,
-        enchantedBook: EnchantedBookLabel? = null,
+        compactLabel: CompactItemLabel? = null,
     ): List<Component> {
         val headerTag = when (direction) {
             SignDirection.BUY -> "#FFCF1F"
@@ -38,10 +38,10 @@ class ShopSignRenderer {
         val quantity = "${sellAmount}x "
         val availableWidth = WALL_SIGN_WIDTH - quantity.sumOf { glyphWidth(it.code, bold = false) }
         val customName = displayName?.let(::parseMiniMessageIfNeeded)
-        val itemName = enchantedBook?.let { book ->
-            val nameWidth = availableWidth - book.suffix.sumOf { enchantmentGlyphWidth(it.code, false) }
-            fitItemName(Component.text(book.name, MarketText.cream), nameWidth, ::enchantmentGlyphWidth)
-                ?.append(Component.text(book.suffix, MarketText.cream))
+        val itemName = compactLabel?.let { label ->
+            val nameWidth = availableWidth - label.suffix.sumOf { enchantmentGlyphWidth(it.code, false) }
+            fitItemName(Component.text(label.name, MarketText.cream), nameWidth, ::enchantmentGlyphWidth)
+                ?.append(Component.text(label.suffix, MarketText.cream))
         } ?: customName?.let { fitItemName(it, availableWidth) }
             ?: fitItemName(Component.text(sellMaterialName.replace('_', ' '), MarketText.cream), availableWidth)
             ?: Component.text("item", MarketText.cream)

@@ -973,3 +973,9 @@ WHEN an active staff member or Helper enables `/stallaccess inspectmode` and rig
 ## REQ-435 - Staff Mode entry to blacklisted stalls
 
 WHEN EnthusiaStaff confirms an active Staff Mode session for a player on the Market server, Market shall allow that player to walk or teleport into a stall with a current blacklist entry for them. The exception applies to entry only and expires with the Staff Mode session. Other entry restrictions and stall capabilities follow their existing policies.
+
+## REQ-436 - Owner mob buckets
+
+When an active stall owner empties a mob bucket into that stall's editable interior, Market shall allow the release by default. When a stall manager turns off Owner mob buckets in /stallaccess settings, Market shall block the release before the bucket is emptied. Guild stall releases require the existing guild stock-edit authority. Visitors, allies, and trusted personal stall members gain no bucket release permission.
+
+Market shall preserve ordinary WorldGuard mob restrictions and existing stall entity caps. The WorldGuard exception shall apply only to a Paper BUCKET spawn paired with a permitted player interaction at the same spawn block and tick. When a waterlogged block sends water to an adjacent block, both destinations shall be authorized within the same editable stall before the bucket empties.
