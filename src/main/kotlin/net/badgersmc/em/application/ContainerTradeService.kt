@@ -472,12 +472,17 @@ open class ContainerTradeService(
         if (shopVault == null) return BarterPreconditions(result = ContainerTradeResult.Failure("Vault unavailable"))
         val (player, stacks) = resolveBarterPlayer(playerUuid, shop)
             ?: return BarterPreconditions(result = ContainerTradeResult.Failure("Invalid item"))
-        val container = validateBarterStock(shop, player, stacks.first, stacks.second)
-            ?: return BarterPreconditions(result = ContainerTradeResult.Failure("Out of stock"))
-        return BarterPreconditions(
-            TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall), stall.tradePolicyScope()),
-            stacks.first, stacks.second
-        )
+        val (sellStack, costStack) = stacks
+        return if (!inventoryHasAtLeast(player.inventory, costStack, shop.costAmount)) {
+            BarterPreconditions(result = ContainerTradeResult.Failure("Cannot afford cost - missing items"))
+        } else {
+            val container = validateBarterStock(shop, sellStack)
+                ?: return BarterPreconditions(result = ContainerTradeResult.Failure("Out of stock"))
+            BarterPreconditions(
+                TradeContext(shop.owner, resolveGuildUuid(stall), player, container.inventory, stall.owner.type, ownerUuid(stall), stall.tradePolicyScope()),
+                sellStack, costStack
+            )
+        }
     }
 
     /** Gets online player + deserialized barter stacks, or null. Sets costStack.amount. */
@@ -488,9 +493,8 @@ open class ContainerTradeService(
         return Pair(player, stacks)
     }
 
-    /** Validates player has cost items and container has sell stock. Returns container or null. */
-    private fun validateBarterStock(shop: Shop, player: Player, sellStack: ItemStack, costStack: ItemStack): Container? {
-        if (!inventoryHasAtLeast(player.inventory, costStack, shop.costAmount)) return null
+    /** Return the shop container if it has the requested sell stock. */
+    private fun validateBarterStock(shop: Shop, sellStack: ItemStack): Container? {
         val container = getContainer(shop) ?: return null
         if (!inventoryHasStock(container.inventory, sellStack, shop.sellAmount)) return null
         return container
