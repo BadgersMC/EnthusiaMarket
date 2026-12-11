@@ -3,6 +3,7 @@ package net.badgersmc.em.infrastructure.listeners
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallId
@@ -63,7 +64,7 @@ class ShopCreationStallLookupTest {
         every { sign.getRelative(BlockFace.SOUTH) } returns chest
         every { chest.state } returns mockk<Container>()
         every { chest.location } returns chestLocation
-        val listener = object : SignPlaceListener(stalls, shops, mockk(), mockk(relaxed = true), mockk()) {
+        val listener = object : SignPlaceListener(stalls, shops, mockk(), mockk(relaxed = true), mockk(), EnthusiaMarketConfig()) {
             override fun findStallAt(location: Location): Stall =
                 if (location == signLocation) stall else otherStall
 

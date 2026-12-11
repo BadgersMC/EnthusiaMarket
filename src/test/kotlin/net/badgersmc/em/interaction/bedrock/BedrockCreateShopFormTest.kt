@@ -33,6 +33,7 @@ class BedrockCreateShopFormTest {
             mockk<Logger>(relaxed = true),
             mockk(relaxed = true),
             mockk<net.badgersmc.em.application.ShopSignRenderer>(relaxed = true),
+            searchEnabledByDefault = { true },
         )
         assertNotNull(form)
     }
@@ -53,6 +54,7 @@ class BedrockCreateShopFormTest {
             mockk<Logger>(relaxed = true),
             mockk(relaxed = true),
             mockk<net.badgersmc.em.application.ShopSignRenderer>(relaxed = true),
+            searchEnabledByDefault = { true },
         )
         val built = form.buildForm()
         assertNotNull(built)

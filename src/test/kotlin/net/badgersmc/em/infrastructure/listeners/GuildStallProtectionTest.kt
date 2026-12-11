@@ -1,6 +1,7 @@
 package net.badgersmc.em.infrastructure.listeners
 
 import io.mockk.*
+import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.ports.GuildProvider.GuildPermission
 import net.badgersmc.em.domain.stall.*
@@ -116,7 +117,7 @@ class GuildStallProtectionTest {
     }
 
     @Test fun `shop creation requires active guild membership and management permission`() {
-        val creation = ShopCreateListener(mockk(), mockk(), mockk(), mockk(), mockk(), guilds)
+        val creation = ShopCreateListener(mockk(), mockk(), mockk(), mockk(), mockk(), guilds, config = EnthusiaMarketConfig())
         assertFalse(creation.canManageStall(stall, player))
         every { guilds.hasShopPermission(actor, guildId, GuildPermission.MANAGE_SHOPS) } returns true
         assertTrue(creation.canManageStall(stall, player))

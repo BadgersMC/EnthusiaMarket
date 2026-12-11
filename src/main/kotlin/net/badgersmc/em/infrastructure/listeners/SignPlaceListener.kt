@@ -2,6 +2,7 @@ package net.badgersmc.em.infrastructure.listeners
 
 import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.em.application.ShopSignRenderer
+import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.interaction.linesForItem
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.shop.Shop
@@ -53,6 +54,7 @@ open class SignPlaceListener(
     private val guildProvider: GuildProvider,
     private val lang: LangService,
     private val signRenderer: ShopSignRenderer,
+    private val config: EnthusiaMarketConfig,
 ) : Listener {
 
     @EventHandler
@@ -192,6 +194,7 @@ open class SignPlaceListener(
             costItem = costItem,
             costAmount = costAmount,
             direction = direction,
+            searchEnabled = config.shop.searchDefault,
         )
         shopRepository.upsert(shop)
 
