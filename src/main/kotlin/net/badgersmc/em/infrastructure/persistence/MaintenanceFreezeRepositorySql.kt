@@ -9,7 +9,7 @@ import javax.sql.DataSource
 /**
  * SQLite/MariaDB implementation of [MaintenanceFreezeRepository].
  *
- * The shift-on-unfreeze runs inside one transaction: both timer UPDATEs and
+ * The shift-on-unfreeze runs inside one transaction: the timing updates and
  * the freeze-row clear must succeed together — a partial shift would leave
  * some timers frozen and others not. autoCommit is restored in `finally`
  * (HikariCP pool-leak rule — never leave a connection with autoCommit off).
@@ -59,6 +59,7 @@ class MaintenanceFreezeRepositorySql(private val ds: DataSource) : MaintenanceFr
             conn.autoCommit = false
             try {
                 val stalls = shiftStallRentDeadlines(conn, shiftMs)
+                if (stalls > 0 && shiftMs != 0L) shiftPrepaidRentCoverage(conn, shiftMs)
                 val auctions = shiftOpenAuctionEnds(conn, shiftMs)
                 conn.prepareStatement(
                     "UPDATE maintenance_freeze SET frozen = 0, started_at = NULL WHERE id = 1"
@@ -82,6 +83,29 @@ class MaintenanceFreezeRepositorySql(private val ds: DataSource) : MaintenanceFr
             ps.setLong(1, shiftMs)
             ps.executeUpdate()
         }
+
+    private fun shiftPrepaidRentCoverage(conn: java.sql.Connection, shiftMs: Long) {
+        val freezeStart = "(SELECT started_at FROM maintenance_freeze WHERE id = 1 AND frozen = 1)"
+        // Future periods move as a unit. A period underway keeps its original start, so it cannot
+        // become refundable; only its remaining time is restored. Leave billing facts untouched.
+        // The stall deadlines are already shifted (same lock order as recording an extension).
+        conn.prepareStatement(
+            """UPDATE rent_ledger SET
+                  covered_from = CASE WHEN covered_from > $freezeStart THEN covered_from + ? ELSE covered_from END,
+                  covered_until = covered_until + ?
+               WHERE paid = 1 AND amount > 0
+                 AND covered_until > covered_from AND covered_until > $freezeStart
+                 AND EXISTS (
+                     SELECT 1 FROM stalls
+                     WHERE stalls.id = rent_ledger.stall_id AND stalls.state IN ('OWNED', 'GRACE')
+                       AND rent_ledger.charged_at >= stalls.owner_since
+                       AND rent_ledger.covered_until <= stalls.next_rent_at - ?
+                 )"""
+        ).use { ps ->
+            for (index in 1..3) ps.setLong(index, shiftMs)
+            ps.executeUpdate()
+        }
+    }
 
     private fun shiftOpenAuctionEnds(conn: java.sql.Connection, shiftMs: Long): Int =
         conn.prepareStatement(
