@@ -27,8 +27,8 @@ import kotlin.math.ceil
 /**
  * Voluntary relinquish flow: owner runs `/em sellback <stall>` and
  * gets back the stall's UNOWNED state plus a refund of prepaid rent
- * minus the current period (today is non-refundable). All shops bound
- * to the stall are deleted as part of the wipe.
+ * minus the current period (today is non-refundable). Only non-admin
+ * shops are removed; administrative shops remain.
  *
  * Schematic restoration is best-effort after a completed sellback.
  * Moderation reservations block confirmation before any state or payment changes.
@@ -90,7 +90,7 @@ class StallSellbackService(
             val payments = originalPayerRefunds(stall, converted)
             payments.first.values.sum() to payments.second
         }
-        val shopCount = shops.findByStall(stallId.value).size
+        val shopCount = shopsToRemove(stallId).size
         return QuoteResult.Ok(Quote(stall, refund, shopCount, periods, converted != null && refund > 0))
     }
 
@@ -106,7 +106,7 @@ class StallSellbackService(
         val converted = convertedTenancy(stall)
         val refunds = converted?.let { originalPayerRefunds(stall, it).first }
         val refund = refunds?.values?.sum() ?: computeRefund(stall).first
-        val boundShops = shops.findByStall(stallId.value)
+        val previousShops = shopsToRemove(stallId)
 
         // Reset stall to UNOWNED FIRST — ownership durable before money moves.
         val previousState = stall.state
@@ -164,9 +164,9 @@ class StallSellbackService(
             }
         }
 
-        // Wipe shops bound to the stall.
+        // Remove listings from the previous tenancy.
         var wiped = 0
-        for (shop in boundShops) {
+        for (shop in previousShops) {
             try {
                 shops.delete(shop.id)
                 wiped++
@@ -209,6 +209,9 @@ class StallSellbackService(
 
         return ExecuteResult.Sold(refund, wiped, refunds != null && refund > 0)
     }
+
+    private fun shopsToRemove(stallId: StallId) =
+        shops.findByStall(stallId.value).filterNot { it.adminShop }
 
     private fun resetStall(stall: Stall, refund: Long) {
         val cleared = stall.copy(
