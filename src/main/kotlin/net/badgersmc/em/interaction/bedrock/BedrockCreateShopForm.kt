@@ -36,6 +36,7 @@ class BedrockCreateShopForm(
     logger: Logger,
     lang: LangService,
     private val signRenderer: ShopSignRenderer,
+    private val searchEnabledByDefault: () -> Boolean,
     private val authorised: (Player) -> Boolean = { true },
 ) : BedrockMenuBase(player, logger, lang) {
 
@@ -95,7 +96,7 @@ class BedrockCreateShopForm(
             sellItemBase64 = sellItemBase64, sellAmount = amount, price = price,
             direction = direction,
             costItemBase64 = costItemBase64, costAmountOverride = if (direction == SignDirection.TRADE) costAmount else null,
-            searchEnabled = true,
+            searchEnabled = searchEnabledByDefault(),
         )
         shopRepository.upsert(shop)
         renderSign(shop)

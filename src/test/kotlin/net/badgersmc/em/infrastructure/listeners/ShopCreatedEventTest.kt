@@ -2,6 +2,7 @@ package net.badgersmc.em.infrastructure.listeners
 
 import io.mockk.every
 import io.mockk.mockk
+import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.stall.OwnerRef
 import net.badgersmc.em.domain.stall.RentTerms
 import net.badgersmc.em.domain.stall.Stall
@@ -87,7 +88,7 @@ class ShopCreatedEventTest {
             rentTerms = RentTerms.formula(0.01)
         )
 
-        val listener = object : ShopCreateListener(stallRepo, shopRepo, mockk(relaxed = true), mockk(relaxed = true), mockk<net.badgersmc.em.application.ShopSignRenderer>(relaxed = true), mockk(relaxed = true)) {
+        val listener = object : ShopCreateListener(stallRepo, shopRepo, mockk(relaxed = true), mockk(relaxed = true), mockk<net.badgersmc.em.application.ShopSignRenderer>(relaxed = true), mockk(relaxed = true), config = EnthusiaMarketConfig()) {
             override fun findStallAt(location: Location): Stall? = stall
             override fun canManageStall(stall: Stall, player: Player): Boolean = true
         }

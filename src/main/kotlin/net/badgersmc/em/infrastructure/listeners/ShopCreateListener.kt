@@ -1,5 +1,6 @@
 package net.badgersmc.em.infrastructure.listeners
 
+import net.badgersmc.em.config.EnthusiaMarketConfig
 import net.badgersmc.em.domain.shop.ShopRepository
 import net.badgersmc.em.domain.stall.OwnerType
 import net.badgersmc.em.domain.stall.Stall
@@ -33,6 +34,7 @@ open class ShopCreateListener(
     private val shopSignRenderer: net.badgersmc.em.application.ShopSignRenderer,
     private val guildProvider: GuildProvider? = null,
     private val access: net.badgersmc.em.domain.ports.StallAccessPolicy = net.badgersmc.em.domain.ports.StallAccessPolicy.Open,
+    private val config: EnthusiaMarketConfig,
 ) : Listener {
 
     private val logger = java.util.logging.Logger.getLogger(ShopCreateListener::class.java.name)
@@ -79,16 +81,19 @@ open class ShopCreateListener(
         val authorised: (Player) -> Boolean = { actor ->
             mayStillCreate(stall, signLoc, containerLoc, actor)
         }
+        val searchEnabledByDefault = { config.shop.searchDefault }
         if (menuFactory.shouldUseBedrockMenus(player)) {
             net.badgersmc.em.interaction.bedrock.BedrockCreateShopForm(
                 player, player.uniqueId, stall.id.value, signLoc, containerLoc,
                 sellItemB64, shopRepository, logger, lang, shopSignRenderer,
-                authorised,
+                searchEnabledByDefault = searchEnabledByDefault,
+                authorised = authorised,
             ).open(player)
         } else {
             net.badgersmc.em.interaction.gui.CreateShopMenu(
                 stall.id.value, player.uniqueId, signLoc, containerLoc,
                 sellItemB64, shopRepository, lang,
+                searchEnabledByDefault = searchEnabledByDefault,
                 authorised = authorised,
             ).open(player)
         }

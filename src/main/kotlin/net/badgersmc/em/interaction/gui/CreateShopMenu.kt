@@ -42,6 +42,7 @@ class CreateShopMenu(
     private val sellItemBase64: String,
     private val shopRepository: ShopRepository,
     private val lang: LangService,
+    private val searchEnabledByDefault: () -> Boolean,
     private val initialDirection: SignDirection = SignDirection.SELL,
     private val initialAmount: Int = 1,
     private val initialPrice: Long = 100,
@@ -129,7 +130,7 @@ class CreateShopMenu(
                 containerX = containerLoc.blockX, containerY = containerLoc.blockY, containerZ = containerLoc.blockZ,
                 sellItemBase64 = sellItemBase64, sellAmount = amount, price = price,
                 direction = direction,
-                searchEnabled = true,
+                searchEnabled = searchEnabledByDefault(),
                 costItemBase64 = costItemB64,
                 costAmountOverride = if (direction == SignDirection.TRADE) costItemAmount else null,
             )
