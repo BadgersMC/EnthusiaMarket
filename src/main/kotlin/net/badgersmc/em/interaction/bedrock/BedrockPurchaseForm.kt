@@ -3,6 +3,7 @@ package net.badgersmc.em.interaction.bedrock
 import net.badgersmc.em.domain.shop.Shop
 import net.badgersmc.em.domain.shop.SignDirection
 import net.badgersmc.em.application.ContainerTradeResult
+import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.nexus.i18n.LangService
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
@@ -22,23 +23,13 @@ class BedrockPurchaseForm(
     logger: Logger,
     lang: LangService,
     private val displayedPrice: Long = shop.costAmount.toLong(),
+    private val stockTrades: Int? = null,
 ) : BedrockMenuBase(player, logger, lang) {
 
     override fun buildForm(): SimpleForm {
-        val ownerName = Bukkit.getOfflinePlayer(shop.owner).name
-            ?: lang.legacy("common.unknown_player")
-        val statusKey = if (shop.frozen) "bedrock.purchase.status_frozen" else "bedrock.purchase.status_active"
-        val statusMm = lang.raw(statusKey)
-
         val builder = SimpleForm.builder()
             .title(lang.legacy("bedrock.purchase.title"))
-            .content(lang.legacy(
-                "bedrock.purchase.content",
-                "amount" to shop.sellAmount,
-                "price" to displayedPrice,
-                "owner" to ownerName,
-                "status" to statusMm
-            ))
+            .content(tradeSummary())
 
         // Show the direction-appropriate action button
         builder.button(lang.legacy(actionButtonKey(shop.direction)))
@@ -51,6 +42,37 @@ class BedrockPurchaseForm(
             }
             .build()
     }
+
+    private fun tradeSummary(): String {
+        val ownerName = Bukkit.getOfflinePlayer(shop.owner).name ?: lang.raw("common.unknown_player")
+        val statusKey = if (shop.frozen) "bedrock.purchase.status_frozen" else "bedrock.purchase.status_active"
+        val item = "${shop.sellAmount}x ${itemName(shop.sellItem)}"
+        val payment = if (shop.direction == SignDirection.TRADE) {
+            "${shop.costAmount}x ${itemName(shop.costItem)}"
+        } else {
+            "$displayedPrice ${lang.raw("bedrock.purchase.currency")}"
+        }
+        val sellingToShop = shop.direction == SignDirection.BUY
+        return lang.legacy(
+            "bedrock.purchase.trade_summary",
+            "give" to if (sellingToShop) item else payment,
+            "receive" to if (sellingToShop) payment else item,
+            "stock" to stockLabel(),
+            "owner" to ownerName,
+            "status" to lang.raw(statusKey),
+        )
+    }
+
+    private fun stockLabel(): String = when {
+        shop.direction == SignDirection.BUY -> lang.raw("bedrock.purchase.stock_not_applicable")
+        stockTrades == Int.MAX_VALUE -> lang.raw("bedrock.purchase.stock_unlimited")
+        stockTrades == null -> lang.raw("bedrock.purchase.stock_unavailable")
+        else -> stockTrades.toString()
+    }
+
+    private fun itemName(serialized: String): String =
+        ItemStackSerializer.deserialize(serialized)?.type?.name?.lowercase()?.replace('_', ' ')
+            ?: lang.raw("bedrock.purchase.unknown_item")
 
     private fun dispatchButton(index: Int) {
         if (Bukkit.isPrimaryThread()) handleButton(index)

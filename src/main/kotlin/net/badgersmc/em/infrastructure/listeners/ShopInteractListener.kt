@@ -148,7 +148,16 @@ open class ShopInteractListener(
                 else net.badgersmc.em.application.ContainerTradeResult.Failure("The offer changed. Reopen the shop to review it.")
             },
             logger, lang, (shop.costAmount * factor).roundToLong(),
+            stockTrades = previewBedrockStock(shop),
         ).open(player)
+    }
+
+    private fun previewBedrockStock(shop: Shop): Int? {
+        if (shop.direction == SignDirection.BUY) return null
+        if (shop.adminShop) return Int.MAX_VALUE
+        val world = Bukkit.getWorld(shop.containerWorld) ?: return null
+        if (!world.isChunkLoaded(shop.containerX shr 4, shop.containerZ shr 4)) return null
+        return tradeService.availableTrades(shop)
     }
 
     internal fun executeBedrockTransaction(shop: Shop, playerUuid: java.util.UUID) = when (shop.direction) {
