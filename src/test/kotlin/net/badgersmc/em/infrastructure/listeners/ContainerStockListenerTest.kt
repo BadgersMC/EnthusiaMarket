@@ -161,6 +161,7 @@ class ContainerStockListenerTest {
         // sign assertions, enforcing the getState(false) performance contract.
         every { signBlock.getState(false) } returns sign
         every { world.getBlockAt(100, 64, 200) } returns signBlock
+        every { sign.update(false) } returns true
         return sign
     }
 
@@ -323,6 +324,79 @@ class ContainerStockListenerTest {
     }
 
     // ── Trade path tests ──────────────────────────────────────────────
+
+    @Test
+    fun `sign catches up after its chunk reloads without rewriting saved stock`() {
+        val s = shop(sellAmount = 2).copy(signX = 16, signZ = 0, containerX = 15, containerZ = 0)
+        val repo = mockk<ShopRepository>(relaxed = true)
+        every { repo.all() } returns listOf(s)
+        mockkStatic(Bukkit::class)
+        val world = mockWorldWithChunksLoaded()
+        var signChunkLoaded = true
+        every { world.isChunkLoaded(1, 0) } answers { signChunkLoaded }
+        every { Bukkit.getWorld("world") } returns world
+
+        val sign = mockk<Sign>(relaxed = true)
+        val signBlock = mockk<Block>()
+        every { signBlock.getState(false) } returns sign
+        every { world.getBlockAt(16, 64, 0) } returns signBlock
+        every { sign.update(false) } returns true
+        val stockLines = mutableListOf<Component>()
+        every { sign.line(3, capture(stockLines)) } returns Unit
+
+        val inventory = mockk<Inventory>()
+        var stock = matchingStock(10)
+        every { inventory.storageContents } answers { arrayOf(stock) }
+        val container = mockk<Container>()
+        every { container.inventory } returns inventory
+        val containerBlock = mockk<Block>()
+        every { containerBlock.getState(false) } returns container
+        every { world.getBlockAt(15, 64, 0) } returns containerBlock
+
+        val lang = mockk<net.badgersmc.nexus.i18n.LangService>(relaxed = true)
+        val before: Component = Component.text("Stock: 5")
+        val after: Component = Component.text("Stock: 10")
+        every { lang.msg("container_sign.stock_line", "trades" to 5) } returns before
+        every { lang.msg("container_sign.stock_line", "trades" to 10) } returns after
+
+        val listener = ContainerStockListener(repo, lang)
+        listener.refreshBatch()
+        signChunkLoaded = false
+        stock = matchingStock(20)
+        listener.refreshBatch()
+        assertEquals(listOf(before), stockLines)
+        verify(exactly = 1) { world.getBlockAt(16, 64, 0) } // Did not force-load the sign chunk.
+        verify(exactly = 1) { repo.updateStockBatch(mapOf(s.id to 20)) }
+
+        signChunkLoaded = true
+        listener.refreshBatch()
+        listener.refreshBatch()
+        assertEquals(listOf(before, after), stockLines)
+        verify(exactly = 2) { sign.update(false) }
+        verify(exactly = 2) { repo.updateStockBatch(any()) }
+    }
+
+    @Test
+    fun `failed transaction sign update retries without persisting stock twice`() {
+        val s = shop()
+        val repo = mockk<ShopRepository>(relaxed = true)
+        every { repo.findById(s.id) } returns s
+        every { repo.all() } returns listOf(s)
+        val item = matchingStock(8)
+        val sign = mockWorld(arrayOf(item))
+        every { sign.update(false) } returnsMany listOf(false, true)
+        val listener = ContainerStockListener(repo, mockk(relaxed = true))
+
+        listener.onTransaction(PostShopTransactionEvent(
+            mockk(relaxed = true), s.owner, item, 1, 100.0, shopId = s.id,
+        ))
+        listener.refreshBatch()
+        listener.refreshBatch()
+
+        verify(exactly = 2) { sign.update(false) }
+        verify(exactly = 1) { repo.updateStockBatch(mapOf(s.id to 8)) }
+        verify(exactly = 1) { repo.updateStockBatch(any()) }
+    }
 
     @Test
     fun `onTransaction updates sign and persists stock`() {
