@@ -1,5 +1,6 @@
 package net.badgersmc.em
 
+import com.zaxxer.hikari.HikariDataSource
 import java.time.Instant
 import net.badgersmc.em.application.ItemStackMatch
 import net.badgersmc.em.config.EnthusiaMarketConfig
@@ -30,6 +31,7 @@ import javax.sql.DataSource
 open class EnthusiaMarket : JavaPlugin() {
 
     private var nexus: NexusContext? = null
+    private var databasePool: HikariDataSource? = null
     private var shopNotifications: net.badgersmc.em.infrastructure.listeners.ShopNotificationStorage? = null
     private var rentWarnings: net.badgersmc.em.infrastructure.listeners.RentLoginWarningListener? = null
     private var stallAccounting: net.badgersmc.em.infrastructure.listeners.StallAccountingStorage? = null
@@ -440,9 +442,16 @@ open class EnthusiaMarket : JavaPlugin() {
             )
             else -> DatabaseSpec.Sqlite(File(dataFolder, cfg.database.sqliteFile))
         }
-        return DatabaseFactory.open(spec).also {
-            MigrationRunner(it, resourcePrefix = "migrations", classLoader = this::class.java.classLoader).runAll()
+        val pool = DatabaseFactory.open(spec)
+        try {
+            MigrationRunner(pool, resourcePrefix = "migrations", classLoader = this::class.java.classLoader).runAll()
+        } catch (failure: Throwable) {
+            // The pool has not been registered yet, so shutdown cannot clean up this failure.
+            runCatching { pool.close() }.exceptionOrNull()?.takeIf { it !== failure }?.let(failure::addSuppressed)
+            throw failure
         }
+        databasePool = pool
+        return pool
     }
 
     /**
@@ -519,6 +528,16 @@ open class EnthusiaMarket : JavaPlugin() {
     }
 
     override fun onDisable() {
+        try {
+            closePluginServices()
+        } finally {
+            // Nexus does not close the externally registered pool. Keep it alive until workers stop.
+            closeDatabasePool()
+        }
+        logger.info("EnthusiaMarket disabled")
+    }
+
+    private fun closePluginServices() {
         runCatching { weeklyStallShowcases?.close() }
         runCatching { websiteSales?.close() }
         net.badgersmc.em.interaction.StallAccessUi.reset()
@@ -535,7 +554,14 @@ open class EnthusiaMarket : JavaPlugin() {
         websiteSync?.close()
         scheduler?.cancelAll()
         nexus?.close()
-        logger.info("EnthusiaMarket disabled")
+    }
+
+    private fun closeDatabasePool() {
+        val pool = databasePool ?: return
+        databasePool = null
+        runCatching { pool.close() }.onFailure {
+            logger.log(java.util.logging.Level.WARNING, "Could not close the Market database pool", it)
+        }
     }
 
     private fun detectVault(): VaultHealth {
