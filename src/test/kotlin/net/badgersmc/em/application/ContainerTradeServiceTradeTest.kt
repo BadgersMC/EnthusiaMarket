@@ -165,10 +165,12 @@ class ContainerTradeServiceTradeTest {
         mockkStatic(Bukkit::class)
         every { Bukkit.getPlayer(playerUuid) } returns player
 
-        val service = ContainerTradeServiceHarness(stallRepo = stallRepo, hasAtLeast = inventoryNeverHas, shopVault = mockk(relaxed = true))
+        val (stockedContainer, stock) = mockContainerPair()
+        val service = ContainerTradeServiceHarness(stallRepo = stallRepo, mockContainer = stockedContainer,
+            hasAtLeast = { inventory, _, _ -> inventory == stock }, shopVault = mockk(relaxed = true))
         val result = service.executeTrade(shop, playerUuid)
         assertTrue(result is ContainerTradeResult.Failure)
-        assertTrue((result as ContainerTradeResult.Failure).reason.contains("Out of stock", ignoreCase = true))
+        assertTrue((result as ContainerTradeResult.Failure).reason.contains("missing items", ignoreCase = true))
     }
 
     @Test
