@@ -673,6 +673,12 @@ bedrock:
   purchase:
     title: "<#FFF6E0>Shop</#FFF6E0>"
     content: "<#FFF6E0>Item: <#FFCF1F><amount></#FFCF1F>x\nPrice: <#FFCF1F><price></#FFCF1F> each\nOwner: <owner>\nStatus: <status></#FFF6E0>"
+    trade_summary: "<#FFF6E0>One trade\nYou give: <#FFCF1F><give></#FFCF1F>\nYou receive: <#B6D7A8><receive></#B6D7A8>\nTrades in stock: <stock>\nOwner: <owner>\nStatus: <status></#FFF6E0>"
+    currency: "currency"
+    stock_not_applicable: "Not applicable"
+    stock_unlimited: "Unlimited"
+    stock_unavailable: "Unavailable"
+    unknown_item: "Unknown item"
     status_frozen: "<#FFD0C6>Frozen"
     status_active: "<#B6D7A8>Active"
     button_buy: "<#B6D7A8>BUY"
