@@ -9,6 +9,7 @@ import net.badgersmc.em.domain.stall.OwnerRef
 import net.badgersmc.em.domain.stall.Stall
 import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallState
+import net.badgersmc.em.domain.stall.RentPayment
 import net.badgersmc.em.domain.stall.RentTerms
 import java.time.Duration
 import java.time.Instant
@@ -63,6 +64,31 @@ class MaintenanceFreezeRepositorySqlTest {
         antiSnipeExtension = Duration.ofMinutes(1),
         auctionDuration = Duration.ofDays(1),
     )
+
+    @Test fun `unfreeze keeps prepaid guild coverage refundable to the recorded payer`() {
+        val originalStart = Instant.parse("2026-06-02T00:00:00Z")
+        val original = stall("prepaid", nextRentAt = originalStart)
+        stalls.create(original)
+
+        val guild = OwnerRef.guild("guild-test")
+        check(stalls.convertOwnership(original, guild, Instant.parse("2026-05-30T00:00:00Z")))
+        val receipt = RentPayment(guild, 37L, Instant.parse("2026-06-01T06:00:00Z"), originalStart)
+        val converted = requireNotNull(stalls.findById(original.id))
+        val period = Duration.ofDays(1)
+        stalls.savePaidExtension(converted.copy(nextRentAt = originalStart.plus(period)), receipt)
+        val start = Instant.parse("2026-06-01T12:00:00Z")
+        val paused = Duration.ofDays(2)
+        assertEquals(listOf(receipt), stalls.futureRentReceipts(requireNotNull(stalls.findById(original.id)), start))
+        repo.begin(start)
+        repo.unfreeze(paused.toMillis())
+
+        // Exercise the same repository read used to refund a converted tenancy after restart.
+        val reopened = StallRepositorySql(ds)
+        val resumed = requireNotNull(reopened.findById(original.id))
+        assertEquals(originalStart.plus(period).plus(paused), resumed.nextRentAt)
+        assertEquals(listOf(receipt.copy(coveredFrom = originalStart.plus(paused))),
+            reopened.futureRentReceipts(resumed, start.plus(paused)))
+    }
 
     // --- freeze flag round-trip ---
 
