@@ -22,6 +22,7 @@ import net.badgersmc.em.events.SellOfferCreatedEvent
 import net.badgersmc.em.events.StallStateChangedEvent
 import net.badgersmc.nexus.annotations.Service
 import org.bukkit.Bukkit
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
@@ -138,7 +139,8 @@ class SellOfferService(
         ownershipLimitRejection(buyer, stall)?.let {
             return PurchaseValidation.Rejected(Result.Rejected(it))
         }
-        val tax = (offer.price * taxPct).toLong()
+        // Multiply the configured decimal before truncating any fractional currency unit.
+        val tax = BigDecimal.valueOf(offer.price).multiply(BigDecimal.valueOf(taxPct)).toLong()
         return PurchaseValidation.Ready(PurchaseContext(offer, stall, tax, offer.price + tax))
     }
 

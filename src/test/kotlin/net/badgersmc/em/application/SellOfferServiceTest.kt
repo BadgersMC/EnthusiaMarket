@@ -421,6 +421,18 @@ class SellOfferServiceTest {
     }
 
     @Test fun `purchase routes tax to configured destination UUID`() {
+        assertPurchaseTax(1000L, 0.10, 100L)
+    }
+
+    @Test fun `purchase does not lose a whole tax unit to decimal precision`() {
+        assertPurchaseTax(100L, 0.29, 29L)
+    }
+
+    @Test fun `purchase still truncates a genuinely fractional tax unit`() {
+        assertPurchaseTax(103L, 0.29, 29L)
+    }
+
+    private fun assertPurchaseTax(price: Long, rate: Double, expectedTax: Long) {
         val offers = mockk<SellOfferRepository>(relaxed = true)
         val stalls = mockk<StallRepository>(relaxed = true)
         val economy = mockk<EconomyProvider>()
@@ -428,25 +440,26 @@ class SellOfferServiceTest {
         val ownership = mockk<StallOwnershipCounter>(relaxed = true)
         every { limits.canClaim(any(), any(), any(), any()) } returns LimitResolutionService.ClaimDecision.Allowed
         every { ownership.counts(any()) } returns StallOwnershipCounter.OwnedCounts(total = 0, byKind = emptyMap())
-        every { offers.findByStall(stallId) } returns SellOffer(stallId, seller, 1000L, Instant.now())
+        every { offers.findByStall(stallId) } returns SellOffer(stallId, seller, price, Instant.now())
         every { stalls.findById(stallId) } returns ownedStall()
-        every { economy.withdraw(buyer, 1100L) } returns true
+        every { economy.withdraw(buyer, any()) } returns true
         every { economy.deposit(any(), any()) } returns true
 
         val svc = SellOfferService(
             offers, stalls, mockk(relaxed = true), economy,
-            config(taxPct = 0.10, taxDestination = taxAccount.toString()),
+            config(taxPct = rate, taxDestination = taxAccount.toString()),
             mockk(relaxed = true),
             limits, ownership,
             mockk<CompensationAlertService>(relaxed = true),
 
             shops = mockk(relaxed = true),
             regionMembers = mockk(relaxed = true),)
-        svc.purchase(stallId, buyer)
+        val purchase = assertIs<Result.Purchased>(svc.purchase(stallId, buyer))
 
-        // Tax routed to the configured account.
-        verify { economy.deposit(taxAccount, 100L) }
-        verify { economy.deposit(seller, 1000L) }
+        assertEquals(expectedTax, purchase.tax)
+        verify(exactly = 1) { economy.withdraw(buyer, price + expectedTax) }
+        verify(exactly = 1) { economy.deposit(taxAccount, expectedTax) }
+        verify(exactly = 1) { economy.deposit(seller, price) }
     }
 
     @Test fun `purchase with insufficient buyer balance Rejected, nothing moves`() {
