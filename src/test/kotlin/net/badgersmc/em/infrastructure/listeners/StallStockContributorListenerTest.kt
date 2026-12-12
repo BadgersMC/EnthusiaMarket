@@ -58,6 +58,14 @@ internal class StallStockContributorListenerTest {
         verify { fixture.accounting.stock(fixture.shop, 62, 192, fixture.player.uniqueId) }
     }
 
+    @Test fun replacedSnapshotDropsMovedShopsAndIgnoresOtherWorlds() {
+        val fixture = Fixture()
+        fixture.clickAndTick(3)
+        fixture.candidates = listOf(fixture.shop.copy(containerX = 8), fixture.shop.copy(id = 2, containerWorld = "other"))
+        fixture.clickAndTick(6)
+        verify(exactly = 1) { fixture.accounting.stock(any(), any(), any(), any()) }
+    }
+
     private class Fixture {
         val server = MockBukkit.mock()
         val plugin = MockBukkit.createMockPlugin()
