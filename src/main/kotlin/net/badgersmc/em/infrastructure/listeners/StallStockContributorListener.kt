@@ -27,6 +27,9 @@ import java.util.UUID
 open class StallStockContributorListener(private val stock: ContainerStockListener, private val accounting: GuildStockAccounting, private val plugin: Plugin) : Listener {
     private data class Pending(val shop: Shop, val inventory: Inventory, val before: Int, val actor: UUID?, var expected: Int?, var ambiguous: Boolean = false)
     private val pending = mutableMapOf<Long, Pending>()
+    private data class BlockKey(val world: String, val x: Int, val y: Int, val z: Int)
+    private var indexed: List<Shop>? = null
+    private var byContainer: Map<BlockKey, List<Shop>> = emptyMap()
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onClick(event: InventoryClickEvent) {
@@ -52,9 +55,17 @@ open class StallStockContributorListener(private val stock: ContainerStockListen
         val holder = inventory.holder
         val locations = if (holder is DoubleChest) listOfNotNull((holder.leftSide as? Container)?.location, (holder.rightSide as? Container)?.location)
             else listOfNotNull(inventory.location)
-        val candidates = stock.accountingCandidates().filter { shop -> locations.any { location ->
-            location.world?.name == shop.containerWorld && location.blockX == shop.containerX && location.blockY == shop.containerY && location.blockZ == shop.containerZ
-        } }
+        if (locations.isEmpty()) return
+        // ContainerStockListener replaces the list once per refresh cycle.
+        val snapshot = stock.accountingCandidates()
+        if (snapshot !== indexed) {
+            byContainer = snapshot.groupBy { BlockKey(it.containerWorld, it.containerX, it.containerY, it.containerZ) }
+            indexed = snapshot
+        }
+        val candidates = locations.flatMap { location ->
+            val world = location.world ?: return@flatMap emptyList()
+            byContainer[BlockKey(world.name, location.blockX, location.blockY, location.blockZ)].orEmpty()
+        }.distinctBy { it.id }
         candidates.forEach { shop ->
             captureShop(shop, inventory, Capture(actor, expected(shop), candidates))
         }

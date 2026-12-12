@@ -52,7 +52,11 @@ object ItemStackMatch {
     /** Counts the advertised units available to leave a shop container. */
     internal fun countStock(inventory: Inventory, template: ItemStack): Int {
         val matches = stockMatcher(template)
-        return inventory.storageContents.filterNotNull().filter(matches).sumOf { it.amount }
+        var count = 0
+        for (item in inventory.storageContents) {
+            if (item != null && matches(item)) count += item.amount
+        }
+        return count
     }
 
     internal fun hasStockVariants(template: ItemStack): Boolean =
@@ -145,13 +149,16 @@ object ItemStackMatch {
     private fun bytesMatch(stack: ItemStack, templateBytes: ByteArray): Boolean =
         normalizedBytes(stack).contentEquals(templateBytes)
 
+    private val specialTypes = setOf("AXOLOTL_BUCKET", "TADPOLE_BUCKET", "SALMON_BUCKET", "COD_BUCKET", "TROPICAL_FISH_BUCKET", "BEEHIVE", "BEE_NEST")
+
     /** Returns true when [a] and [b] are [ItemStack.isSimilar], including the
      *  edge case where both items are undamaged but one carries an explicit
      *  `Damage:0` NBT tag while the other has no Damage tag at all — Bukkit's
      *  [CraftMetaItem.equals] treats `null != 0` and rejects them. */
     internal fun isSimilarIgnoringDamageNullZero(a: ItemStack, b: ItemStack): Boolean {
+        if (a.type != b.type) return false
         if (a.isSimilar(b)) return true
-        if (a.type == b.type && a.type.name in setOf("AXOLOTL_BUCKET", "TADPOLE_BUCKET", "SALMON_BUCKET", "COD_BUCKET", "TROPICAL_FISH_BUCKET", "BEEHIVE", "BEE_NEST")) {
+        if (a.type.name in specialTypes) {
             return SpecialItemMatch.matches(normalizedBytes(a), normalizedBytes(b))
         }
         val aMeta = a.itemMeta
@@ -182,3 +189,6 @@ object ItemStackMatch {
         return single.serializeAsBytes()
     }
 }
+
+/** Maintain the existing 50-shop budget over each four-tick window. */
+internal fun stockBatchSize(phase: Int): Int = if (phase % 2 == 0) 13 else 12

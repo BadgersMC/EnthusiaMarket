@@ -34,6 +34,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ContainerStockListenerTest {
+    @Test fun smallMarketsWaitForNextWindowBeforeQueryingAgain() {
+        val repo = mockk<ShopRepository>(relaxed = true)
+        every { repo.all() } returns listOf(shop())
+        val listener = ContainerStockListener(repo, mockk(relaxed = true))
+        repeat(4) { listener.refreshTick() }
+        verify(exactly = 1) { repo.all() }
+        listener.refreshTick()
+        verify(exactly = 2) { repo.all() }
+    }
+
     @Test fun `refresh labels existing enchanted book signs from the saved listing`() {
         val book = ItemStack(Material.ENCHANTED_BOOK)
         val meta = book.itemMeta as org.bukkit.inventory.meta.EnchantmentStorageMeta
