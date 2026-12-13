@@ -8,12 +8,15 @@ import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.ports.MarketMutationGate
 import net.badgersmc.em.domain.stall.*
 import org.bukkit.Location
+import org.bukkit.entity.FishHook
 import org.bukkit.entity.Item
 import org.bukkit.entity.Player
 import org.bukkit.event.Event
 import org.bukkit.event.entity.EntityPickupItemEvent
 import org.bukkit.event.entity.ItemMergeEvent
+import org.bukkit.event.entity.ProjectileHitEvent
 import org.bukkit.event.player.PlayerDropItemEvent
+import org.bukkit.event.player.PlayerFishEvent
 import org.bukkit.potion.PotionEffect
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
@@ -74,6 +77,24 @@ class StallPersonalDropTest {
     }
     private fun pickup(dropped: Item, who: Player = visitor, remaining: Int = 0) =
         !fire(EntityPickupItemEvent(who, dropped, remaining)).isCancelled
+
+    @Test fun `stand and equipment drops are restricted even when a visitor has a separate personal drop`() {
+        val member = player()
+        val managed = stall.copy(members = setOf(member.uniqueId))
+        index.save(managed)
+        every { regions.at(position) } returns listOf(managed)
+        every { regions.at(ground) } returns listOf(managed)
+        val mine = drop()
+        for (material in listOf(org.bukkit.Material.ARMOR_STAND, org.bukkit.Material.DIAMOND_HELMET)) {
+            val equipment = item()
+            every { equipment.itemStack } returns org.bukkit.inventory.ItemStack(material)
+            assertFalse(pickup(equipment))
+            assertFalse(pickup(equipment, other))
+            assertTrue(pickup(equipment, player(owner)))
+            assertTrue(pickup(equipment, member))
+        }
+        assertTrue(pickup(mine))
+    }
 
     @Test fun `visitor can reclaim a personal drop but does not gain general pickup`() {
         val dropped = drop()
@@ -211,5 +232,71 @@ class StallPersonalDropTest {
         every { regions.at(position) } returns emptyList()
         assertTrue(pickup(item()))
         assertFalse(fire(ItemMergeEvent(drop(), item())).isCancelled)
+    }
+
+    private fun assertItemPolicy(expected: Boolean, player: Player, target: Item) {
+        val hook = mockk<FishHook> { every { shooter } returns player }
+        val contact = ProjectileHitEvent(hook, target)
+        val caught = PlayerFishEvent(player, target, hook, null, PlayerFishEvent.State.CAUGHT_ENTITY)
+        assertEquals(expected, pickup(target, player))
+        assertEquals(expected, !fire(contact).isCancelled)
+        assertEquals(expected, !fire(caught).isCancelled)
+    }
+
+    @Test fun `existing item interactions require pickup authority including for an offsite visitor`() {
+        val member = player()
+        val owned = stall.copy(members = setOf(member.uniqueId))
+        index.save(owned)
+        every { regions.at(ground) } returns listOf(owned)
+        every { regions.at(position) } returns emptyList()
+        val target = item()
+        assertItemPolicy(true, player(owner), target)
+        assertItemPolicy(true, member, target)
+        assertItemPolicy(false, visitor, target)
+        access.edit(owner, "a") { it.copy(visitorFlags = emptyMap()) }
+        assertItemPolicy(true, visitor, target)
+        every { regions.at(ground) } returns listOf(owned, next)
+        assertItemPolicy(false, visitor, target)
+    }
+
+    @Test fun `personal reclamation stays actor item and stall specific for every interaction`() {
+        val mine = drop()
+        assertItemPolicy(true, visitor, mine)
+        assertItemPolicy(false, other, mine)
+        assertItemPolicy(false, visitor, item())
+        every { regions.at(position) } returns emptyList()
+        assertItemPolicy(false, visitor, mine)
+        every { regions.at(position) } returns listOf(stall)
+        val effect = mockk<PotionEffect>()
+        every { effect.type.name } returns "INVISIBILITY"
+        every { visitor.activePotionEffects } returns listOf(effect)
+        assertItemPolicy(false, visitor, mine)
+        every { visitor.activePotionEffects } returns emptyList()
+        locked = true
+        assertItemPolicy(false, visitor, mine)
+    }
+
+    @Test fun `ordinary fishing nonitems and previous cancellations are untouched`() {
+        val hook = mockk<FishHook> { every { shooter } returns visitor }
+        val target = item()
+        assertFalse(fire(PlayerFishEvent(visitor, target, hook, null, PlayerFishEvent.State.CAUGHT_FISH)).isCancelled)
+        assertFalse(fire(PlayerFishEvent(visitor, null, hook, null, PlayerFishEvent.State.FISHING)).isCancelled)
+        assertFalse(fire(PlayerFishEvent(visitor, other, hook, null, PlayerFishEvent.State.CAUGHT_ENTITY)).isCancelled)
+        assertFalse(fire(ProjectileHitEvent(hook, other)).isCancelled)
+        every { regions.at(ground) } returns emptyList()
+        assertItemPolicy(true, visitor, target)
+        assertTrue(fire(ProjectileHitEvent(hook, target).apply { isCancelled = true }).isCancelled)
+        val denied = PlayerFishEvent(visitor, target, hook, null, PlayerFishEvent.State.CAUGHT_ENTITY)
+        assertTrue(fire(denied.apply { isCancelled = true }).isCancelled)
+    }
+
+    @Test fun `item authorization is rechecked after a policy change`() {
+        val target = item()
+        access.edit(owner, "a") { it.copy(visitorFlags = emptyMap()) }
+        assertItemPolicy(true, visitor, target)
+        access.edit(owner, "a") { it.copy(blacklist = setOf(visitor.uniqueId)) }
+        assertItemPolicy(false, visitor, target)
+        index.invalidate("a")
+        assertItemPolicy(false, player(owner), target)
     }
 }

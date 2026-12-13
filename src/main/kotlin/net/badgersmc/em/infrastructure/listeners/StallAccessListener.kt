@@ -7,14 +7,18 @@ import net.badgersmc.em.infrastructure.staff.StaffSessionAccess
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.entity.FishHook
+import org.bukkit.entity.Item
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.EntityPickupItemEvent
 import org.bukkit.event.entity.ItemMergeEvent
+import org.bukkit.event.entity.ProjectileHitEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
 import org.bukkit.event.player.PlayerDropItemEvent
+import org.bukkit.event.player.PlayerFishEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerTeleportEvent
@@ -56,7 +60,7 @@ class StallAccessListener(private val regions: StallAccessRegions, private val a
     fun onDrop(event: PlayerDropItemEvent) {
         val stalls = regions.at(event.itemDrop.location)
         val stall = stalls.singleOrNull() ?: return
-        if (event.player.hasPermission(ADMIN) || hasBlockedEffect(event.player, stalls)) return
+        if (event.player.hasPermission(ADMIN) || access.hasBlockedEffect(event.player, stalls)) return
         personalDrops.record(event.player, event.itemDrop, stall)
     }
 
@@ -74,16 +78,31 @@ class StallAccessListener(private val regions: StallAccessRegions, private val a
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onPickup(event: EntityPickupItemEvent) {
         val player = event.entity as? Player ?: return
-        val stalls = regions.at(event.item.location)
-        val blocked = hasBlockedEffect(player, stalls)
-        val permitted = !blocked && (allowedAt(player, StallCapability.ITEM_PICKUP) { stalls } ||
-            personalDrops.mayReclaim(player, event.item, stalls.singleOrNull()))
-        if (!permitted) event.isCancelled = true
+        if (!mayTakeItem(player, event.item)) event.isCancelled = true
     }
 
-    private fun hasBlockedEffect(player: Player, stalls: List<Stall>): Boolean {
-        val blocked = stalls.flatMap { access.current(it).blockedEffects }.toSet()
-        return player.activePotionEffects.any { it.type.name in blocked }
+    // A ground item is subject to the same policy whether picked up or moved by a fishing hook.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onHookContact(event: ProjectileHitEvent) {
+        val hook = event.entity as? FishHook ?: return
+        val item = event.hitEntity as? Item ?: return
+        if (!mayTakeItem(hook.shooter as? Player, item)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onFish(event: PlayerFishEvent) {
+        // Recheck current policy and ownership. Generated fishing loot is not an existing ground item.
+        if (event.state != PlayerFishEvent.State.CAUGHT_ENTITY) return
+        val item = event.caught as? Item ?: return
+        if (!mayTakeItem(event.player, item)) event.isCancelled = true
+    }
+
+    private fun mayTakeItem(player: Player?, item: Item): Boolean {
+        val stalls = regions.at(item.location)
+        if (stalls.isEmpty()) return true
+        if (player == null || access.hasBlockedEffect(player, stalls)) return false
+        return allowedAt(player, StallCapability.ITEM_PICKUP) { stalls } ||
+            personalDrops.mayReclaim(player, item, stalls.singleOrNull())
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -164,4 +183,9 @@ class StallAccessListener(private val regions: StallAccessRegions, private val a
     private companion object {
         const val ADMIN = "enthusiamarket.admin"
     }
+}
+
+private fun StallAccessSettingsService.hasBlockedEffect(player: Player, stalls: List<Stall>): Boolean {
+    val blocked = stalls.flatMap { current(it).blockedEffects }.toSet()
+    return player.activePotionEffects.any { it.type.name in blocked }
 }
