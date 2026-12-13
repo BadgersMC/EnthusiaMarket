@@ -89,7 +89,7 @@ class EntityLimitListener(
         counter.increment(stallId, event.entityType.name.lowercase(java.util.Locale.ROOT))
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     fun onEntityPlace(event: EntityPlaceEvent) {
         if (checkAndMaybeCancel(event.entity.location, event.entity.type.name)) event.isCancelled = true
     }

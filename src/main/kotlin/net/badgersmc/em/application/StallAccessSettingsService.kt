@@ -68,6 +68,13 @@ class StallAccessSettingsService(
         }
     }
 
+    /** Decorations require real stall membership. An allied stock grant is not a build grant. */
+    fun mayPlaceStand(stall: Stall, actor: UUID): Boolean {
+        val id = stall.id.value
+        if (stall.state !in ACTIVE_STATES || id in uncertain || index.cached(id) != stall) return false
+        return actor !in current(stall).blacklist && memberAllows(stall, actor, StallCapability.STOCK)
+    }
+
     fun mayReleaseMobBucket(stall: Stall, actor: UUID): Boolean {
         val id = stall.id.value
         if (stall.state !in ACTIVE_STATES || id in uncertain || !index.isFresh(id) || gate.isStallLocked(id)) return false

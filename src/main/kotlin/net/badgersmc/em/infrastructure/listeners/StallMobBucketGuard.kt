@@ -22,14 +22,17 @@ import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.block.data.Waterlogged
+import org.bukkit.entity.ArmorStand
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Tameable
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.CreatureSpawnEvent
+import org.bukkit.event.entity.EntityPlaceEvent
 import org.bukkit.event.player.PlayerBucketEmptyEvent
 import java.util.UUID
+import java.util.WeakHashMap
 
 /** Bridges WorldGuard's general spawn flag to Paper's narrower player bucket operation. */
 @net.badgersmc.nexus.paper.listeners.Listener
@@ -41,6 +44,7 @@ internal class StallMobBucketGuard(
 ) : Listener, AutoCloseable {
     private val overlays = mutableMapOf<RegionManager, MutableMap<String, ProtectedRegion>>()
     private var pending: Release? = null
+    private val acceptedStands = WeakHashMap<ArmorStand, Int>()
 
     private data class Release(
         val tick: Int, val targets: List<Block>, val type: EntityType, val actor: UUID,
@@ -145,8 +149,30 @@ internal class StallMobBucketGuard(
         }
     }
 
+    // Reject at placement, before the server consumes the item. WorldGuard, guild and
+    // entity-limit listeners still decide independently; never uncancel another denial.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    fun checkStand(event: EntityPlaceEvent) {
+        val stand = event.entity as? ArmorStand ?: return
+        val actor = event.player ?: return
+        if (actor.hasPermission("enthusiamarket.admin")) return
+        if (regions.at(stand.location).any { !settings.mayPlaceStand(it, actor.uniqueId) }) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun rememberStand(event: EntityPlaceEvent) {
+        val stand = event.entity as? ArmorStand ?: return
+        if (event.player != null) acceptedStands[stand] = Bukkit.getCurrentTick()
+    }
+
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     fun enforceSpawn(event: CreatureSpawnEvent) {
+        // WorldGuard treats a placed armor stand as building, not a mob. Reapplying
+        // MOB_SPAWNING here loses the item on Leaf. Pair only the exact accepted stand.
+        val stand = event.entity as? ArmorStand
+        if (stand != null && acceptedStands.remove(stand) == Bukkit.getCurrentTick() &&
+            event.spawnReason == CreatureSpawnEvent.SpawnReason.DEFAULT
+        ) return
         val location = event.location
         val world = location.world ?: return
         val wg = WorldGuard.getInstance()
@@ -179,6 +205,7 @@ internal class StallMobBucketGuard(
     override fun close() {
         overlays.forEach { (manager, owned) -> owned.values.toList().forEach { remove(manager, owned, it) } }
         overlays.clear()
+        acceptedStands.clear()
         pending = null
     }
 

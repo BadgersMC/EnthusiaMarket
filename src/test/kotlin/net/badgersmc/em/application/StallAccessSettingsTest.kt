@@ -71,6 +71,32 @@ class StallAccessSettingsTest {
         assertTrue(service.allows("s1", owner, StallCapability.PRICES))
     }
 
+    @Test fun `stand placement is independent of pickup and mob buckets and checks fresh solo authority`() {
+        val member = UUID.randomUUID()
+        val personal = stall().copy(id = StallId("s2"), regionId = "s2", owner = OwnerRef.solo(owner), members = setOf(member))
+        stalls.create(personal)
+        service.edit(owner, "s2") { it.copy(allowMobBuckets = false, visitorFlags = mapOf(StallCapability.ITEM_PICKUP to false)) }
+        assertTrue(service.mayPlaceStand(personal, owner))
+        assertTrue(service.mayPlaceStand(personal, member))
+        assertFalse(service.mayPlaceStand(personal, visitor))
+        every { gate.isStallLocked("s2") } returns true
+        assertFalse(service.mayPlaceStand(personal, owner))
+        every { gate.isStallLocked("s2") } returns false
+        stalls.invalidate("s2")
+        assertFalse(service.mayPlaceStand(personal, member))
+    }
+
+    @Test fun `guild stand placement needs current edit permission and never an allied stock grant`() {
+        service.edit(owner, "s1") { it.copy(allies = mapOf(ally to setOf(StallCapability.STOCK))) }
+        assertTrue(service.allows("s1", visitor, StallCapability.STOCK))
+        assertFalse(service.mayPlaceStand(stall(), visitor))
+        assertFalse(service.mayPlaceStand(stall(), owner))
+        every { guilds.hasShopPermission(owner, guild, GuildProvider.GuildPermission.EDIT_SHOP_STOCK) } returns true
+        assertTrue(service.mayPlaceStand(stall(), owner))
+        every { guilds.isMember(owner, guild) } returns false
+        assertFalse(service.mayPlaceStand(stall(), owner))
+    }
+
     @Test fun `mob bucket setting defaults on for owners and persists when disabled`() {
         val personal = stall().copy(id = StallId("s2"), regionId = "s2", owner = OwnerRef.solo(owner), members = setOf(visitor))
         stalls.create(personal)
