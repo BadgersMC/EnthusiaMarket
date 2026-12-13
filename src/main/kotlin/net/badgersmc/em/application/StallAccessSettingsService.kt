@@ -72,6 +72,7 @@ class StallAccessSettingsService(
     fun mayPlaceStand(stall: Stall, actor: UUID): Boolean {
         val id = stall.id.value
         if (stall.state !in ACTIVE_STATES || id in uncertain || index.cached(id) != stall) return false
+        // memberAllows checks index freshness and the moderation lock even for a matching snapshot.
         return actor !in current(stall).blacklist && memberAllows(stall, actor, StallCapability.STOCK)
     }
 

@@ -82,8 +82,12 @@ class StallAccessSettingsTest {
         every { gate.isStallLocked("s2") } returns true
         assertFalse(service.mayPlaceStand(personal, owner))
         every { gate.isStallLocked("s2") } returns false
+        assertTrue(service.mayPlaceStand(personal, owner))
         stalls.invalidate("s2")
-        assertFalse(service.mayPlaceStand(personal, member))
+        val stale = checkNotNull(stalls.cached(personal.world, personal.regionId))
+        assertSame(personal, stale)
+        assertFalse(service.mayPlaceStand(stale, owner))
+        assertFalse(service.mayPlaceStand(stale, member))
     }
 
     @Test fun `guild stand placement needs current edit permission and never an allied stock grant`() {
