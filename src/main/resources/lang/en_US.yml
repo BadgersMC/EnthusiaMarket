@@ -716,6 +716,8 @@ rent_warning:
   guild_funds: "<#FFCF1F>The guild bank needs <amount> currency to renew; its current funds are insufficient.</#FFCF1F>"
   renew: "<#FFF6E0>Renew manually by right-clicking your stall purchase sign. Rent is not automatically charged.</#FFF6E0>"
 finder_trail:
+  click_staff: "<#FFF6E0>Shift-click for private shop guidance.</#FFF6E0>"
+  click_player: "<#FFF6E0>Click for private shop guidance.</#FFF6E0>"
   click: "<#FFF6E0>Click for private shop guidance. Staff: shift-click.</#FFF6E0>"
   started: "<#FFCF1F>Follow your private shop guide for up to <seconds> seconds. This points toward the shop; use safe paths around obstacles. Cancel with /shop trail stop.</#FFCF1F>"
   stopped: "<#FFF6E0>Market guide stopped.</#FFF6E0>"

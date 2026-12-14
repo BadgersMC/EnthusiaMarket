@@ -16,7 +16,7 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta
 @Service
 class ShopSearchService {
 
-    data class Match(val material: Material, val nested: Boolean)
+    data class Match(val material: Material, val nested: Boolean, val track: String? = null)
 
     enum class SearchMode {
         SELL, BUY, ANY;
@@ -44,8 +44,9 @@ class ShopSearchService {
 
         fun search(item: ItemStack, depth: Int): Match? {
             if (visited++ >= MAX_ITEMS_SCANNED) return null
-            if (matchesQuery(item, query)) {
-                return Match(item.type, depth > 0)
+            val track = MusicDiscTitle.customTitle(item)
+            if (matchesQuery(item, query, track)) {
+                return Match(item.type, depth > 0, track)
             }
             if (depth >= MAX_CONTAINER_DEPTH) return null
             return containerContents(item).firstNotNullOfOrNull { search(it, depth + 1) }
@@ -68,15 +69,15 @@ class ShopSearchService {
     fun tickerMaterial(query: MarketSearchQuery): Material? = query.tickerItem
         ?.let(Material::matchMaterial)?.takeIf { it.isItem }
 
-    private fun matchesQuery(item: ItemStack, query: MarketSearchQuery): Boolean =
+    private fun matchesQuery(item: ItemStack, query: MarketSearchQuery, track: String?): Boolean =
         when (query.mode) {
             MarketSearchQuery.Mode.ITEM -> item.type.name == query.term
             MarketSearchQuery.Mode.CATEGORY -> SearchCategoryMaterials.matches(requireNotNull(query.category), item.type)
             MarketSearchQuery.Mode.AUTO -> automaticMatch(item.type, query) ||
-                matchesBook(item, query.bookEnchantment) || item.type.name == query.discMaterial || query.potion?.matches(item) == true
+                matchesBook(item, query.bookEnchantment) || (track?.let(MusicDiscTitle::materialName) ?: item.type.name) == query.discMaterial || query.potion?.matches(item) == true
             MarketSearchQuery.Mode.ENCHANTMENT -> matchesBook(item, query.bookEnchantment)
             MarketSearchQuery.Mode.POTION -> query.potion?.matches(item) == true
-            MarketSearchQuery.Mode.DISC -> item.type.name == query.discMaterial
+            MarketSearchQuery.Mode.DISC -> (track?.let(MusicDiscTitle::materialName) ?: item.type.name) == query.discMaterial
         }
 
     private fun matchesBook(item: ItemStack, filter: MarketSearchQuery.BookEnchantment?): Boolean {

@@ -66,7 +66,7 @@ object FindItemRegistrar {
                                     val results = candidates.mapNotNull { shop ->
                                         val soldItem = ItemStackSerializer.deserialize(shop.sellItem) ?: return@mapNotNull null
                                         searchService.findMatch(shop.searchEnabled, soldItem, parsed)?.let {
-                                            SearchResultsMenu.Result(shop, it.material, it.nested)
+                                            SearchResultsMenu.Result(shop, it.material, it.nested, it.track)
                                         }
                                     }
                                     if (results.isEmpty()) {
