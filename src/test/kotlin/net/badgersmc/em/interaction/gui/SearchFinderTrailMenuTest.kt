@@ -87,9 +87,22 @@ class SearchFinderTrailMenuTest {
         assertTrue(player.location != before)
     }
 
-    private fun menu() = SearchResultsMenu((1L..40L).map { id ->
+    @Test fun `staff see the custom track and the correct guidance gesture`() {
+        player.addAttachment(plugin, "enthusiamarket.admin.shop", true)
+        every { lang.msg(any(), *anyVararg()) } answers {
+            Component.text(firstArg<String>() + secondArg<Array<*>>().joinToString())
+        }
+        menu("Silent Snow").open(player)
+        val icon = requireNotNull(player.openInventory.topInventory.getItem(9))
+        val meta = requireNotNull(icon.itemMeta)
+        assertTrue(meta.displayName().toString().contains("Silent Snow"))
+        assertTrue(meta.lore().toString().contains("finder_trail.click_staff"))
+        assertTrue(meta.lore().toString().contains("click_teleport"))
+    }
+
+    private fun menu(track: String? = null) = SearchResultsMenu((1L..40L).map { id ->
         SearchResultsMenu.Result(Shop(id, "stall1", UUID.randomUUID(), player.world.name,
             id.toInt() + 20, 65, 1, player.world.name, 1, 64, 1,
-            "item", 1, "money", 10, stockCount = 64), Material.DIAMOND, false)
+            "item", 1, "money", 10, stockCount = 64), if (track == null) Material.DIAMOND else Material.MUSIC_DISC_11, false, track)
     }, "diamond", lang, stalls, navigate = { _, _ -> selected++ })
 }

@@ -180,7 +180,7 @@ class ShopCommands(
         val results = shopRepository.all().mapNotNull { shop ->
             val item = ItemStackSerializer.deserialize(shop.sellItem) ?: return@mapNotNull null
             shopSearchService.findMatch(shop.searchEnabled, item, parsed)?.let {
-                net.badgersmc.em.interaction.gui.SearchResultsMenu.Result(shop, it.material, it.nested)
+                net.badgersmc.em.interaction.gui.SearchResultsMenu.Result(shop, it.material, it.nested, it.track)
             }
         }
         if (results.isNotEmpty()) {
