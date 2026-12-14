@@ -56,7 +56,10 @@ class LimitResolutionService(
         var total = 0
         val regionkinds = mutableMapOf<String, Int>()
         for ((name, group) in config.limits) {
-            if (!perms.has(player, "$LIMIT_PREFIX$name")) continue
+            val node = "$LIMIT_PREFIX$name"
+            if (!perms.has(player, node) &&
+                !(name == LEGACY_MARKET_ACCESS_GROUP && perms.hasExactFallback(player, node, LEGACY_MARKET_ACCESS_NODE))
+            ) continue
             matched = true
             total = mergeBest(total, group.total)
             for ((kind, cap) in group.regionkinds) {
@@ -121,6 +124,8 @@ class LimitResolutionService(
     }
 
     companion object {
+        private const val LEGACY_MARKET_ACCESS_GROUP = "market1"
+        private const val LEGACY_MARKET_ACCESS_NODE = "arm.member.limit.market1"
         const val LIMIT_PREFIX = "enthusiamarket.limit."
         const val BYPASS_NODE = "enthusiamarket.admin.bypasslimit"
         const val UNLIMITED = -1

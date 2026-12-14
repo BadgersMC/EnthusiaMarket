@@ -8,7 +8,6 @@ import net.kyori.adventure.text.Component as Text
 import net.kyori.adventure.text.event.ClickEvent
 import org.bukkit.Location
 import org.bukkit.Material
-import org.bukkit.NamespacedKey
 import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import org.bukkit.block.Container
@@ -26,7 +25,6 @@ import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
-import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.Plugin
 import java.util.UUID
 
@@ -49,7 +47,10 @@ class StallContainerInspection(
             return
         }
         clickInspection.add(player.uniqueId)
-        player.sendMessage(Text.text("Stall inspection mode is on. Right-click a stall chest or barrel with an empty hand or a regular item.", MarketText.sage))
+        player.sendMessage(Text.text("Stall inspection mode is on. Right-click a stall chest or barrel for a read-only preview.", MarketText.sage))
+        if (StaffSessionAccess.isActive(player)) {
+            player.sendMessage(Text.text("Sneak and left-click a closed stall door to pass through.", MarketText.cream))
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -62,8 +63,7 @@ class StallContainerInspection(
         }
         val block = event.clickedBlock ?: return
         if (block.type !in inspectableMaterials) return
-        // Staff's tool dispatcher owns tagged items, even on a cancelled click.
-        if (event.item?.itemMeta?.persistentDataContainer?.has(staffToolKey, PersistentDataType.STRING) == true) return
+        // EnthusiaStaff gives container right-clicks precedence over its tool actions.
         val location = block.location
         val stalls = regions.at(location)
         if (stalls.isEmpty()) return
@@ -195,7 +195,6 @@ class StallContainerInspection(
         private val inspectionHandlers = listOf(InventoryClickEvent.getHandlerList(), InventoryDragEvent.getHandlerList())
         private const val PAGE_SIZE = 8
         private val safeStallId = Regex("[A-Za-z0-9_.-]+")
-        private val staffToolKey = NamespacedKey.fromString("enthusiastaff:staff_tool")!!
         private val inspectableMaterials = setOf(Material.CHEST, Material.TRAPPED_CHEST, Material.BARREL)
 
         internal fun canInspect(player: Player): Boolean =

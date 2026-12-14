@@ -43,7 +43,8 @@ class MarketSearchCommandRegistrationTest {
             RequiredArgumentBuilder.argument<Unit, T>("query", type)
                 .executes { captured = extract(it); 1 }
         ))
-        listOf("category:stone", "item:minecraft:stone", "item:diamond_pickaxe", "stone_br", "diamond sword")
+        listOf("category:stone", "item:minecraft:stone", "item:diamond_pickaxe", "stone_br", "diamond sword",
+            "strength", "splash potion of strength II", "pigstep", "disc:Creator (Music Box)")
             .forEach { query -> dispatcher.execute("search $query", Unit); assertEquals(query, captured) }
     }
 }

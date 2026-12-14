@@ -1,0 +1,5 @@
+# Native outgoing-stock fixture
+
+This fixture uses a fresh, loopback-only Paper or Leaf 26.3 server and inserts synthetic items into a barrel. It starts no Market runtime, network connector, or database. Compile it on Java 25 with the Market build, Paper dependencies, and Kotlin stdlib. Package the fixture as the single `MarketStockAcceptance` JavaPlugin (API version 1.21), plus the Kotlin stdlib and Market application classes needed by the matcher, serializer, and inventory-transfer functions. Do not install this diagnostic plugin on any shared server.
+
+The fixture uses the actual Market save/reload path for the listings. It emits named counts and errors on changed negative guards, unexpected outgoing objects, or changes to nonmatching stocked items. The live 1.0.108 baseline emits 0 for `ordinary_reordered_color` and `barrel_fill`. The patched artifact must emit 1 for `ordinary_reordered_color` and each empty-metadata case, 2 for `barrel_fill`, 0 for `strict_payment`, and `MARKET STOCK ACCEPTANCE COMPLETE`. The test does not simulate Bedrock or a real player trade.

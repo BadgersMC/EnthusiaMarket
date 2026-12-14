@@ -60,7 +60,7 @@ class StallAccessSettingsTest {
     @Test fun `blacklist overrides every allied grant and managers cannot be blacklisted`() {
         service.edit(owner, "s1") { it.copy(blacklist = setOf(visitor), allies = mapOf(ally to StallCapability.entries.toSet())) }
         StallCapability.entries.forEach { assertFalse(service.allows("s1", visitor, it)) }
-        assertFailsWith<IllegalStateException> { service.edit(owner, "s1") { it.copy(blacklist = setOf(owner)) } }
+        assertFailsWith<StallManagerBlacklistException> { service.edit(owner, "s1") { it.copy(blacklist = setOf(owner)) } }
         assertEquals(setOf(visitor), repo.all().single().blacklist)
     }
 
@@ -69,6 +69,53 @@ class StallAccessSettingsTest {
         assertFalse(service.allows("s1", owner, StallCapability.PRICES))
         every { guilds.hasShopPermission(owner, guild, GuildProvider.GuildPermission.MODIFY_SHOP_PRICES) } returns true
         assertTrue(service.allows("s1", owner, StallCapability.PRICES))
+    }
+
+    @Test fun `stand placement is independent of pickup and mob buckets and checks fresh solo authority`() {
+        val member = UUID.randomUUID()
+        val personal = stall().copy(id = StallId("s2"), regionId = "s2", owner = OwnerRef.solo(owner), members = setOf(member))
+        stalls.create(personal)
+        service.edit(owner, "s2") { it.copy(allowMobBuckets = false, visitorFlags = mapOf(StallCapability.ITEM_PICKUP to false)) }
+        assertTrue(service.mayPlaceStand(personal, owner))
+        assertTrue(service.mayPlaceStand(personal, member))
+        assertFalse(service.mayPlaceStand(personal, visitor))
+        every { gate.isStallLocked("s2") } returns true
+        assertFalse(service.mayPlaceStand(personal, owner))
+        every { gate.isStallLocked("s2") } returns false
+        assertTrue(service.mayPlaceStand(personal, owner))
+        stalls.invalidate("s2")
+        val stale = checkNotNull(stalls.cached(personal.world, personal.regionId))
+        assertSame(personal, stale)
+        assertFalse(service.mayPlaceStand(stale, owner))
+        assertFalse(service.mayPlaceStand(stale, member))
+    }
+
+    @Test fun `guild stand placement needs current edit permission and never an allied stock grant`() {
+        service.edit(owner, "s1") { it.copy(allies = mapOf(ally to setOf(StallCapability.STOCK))) }
+        assertTrue(service.allows("s1", visitor, StallCapability.STOCK))
+        assertFalse(service.mayPlaceStand(stall(), visitor))
+        assertFalse(service.mayPlaceStand(stall(), owner))
+        every { guilds.hasShopPermission(owner, guild, GuildProvider.GuildPermission.EDIT_SHOP_STOCK) } returns true
+        assertTrue(service.mayPlaceStand(stall(), owner))
+        every { guilds.isMember(owner, guild) } returns false
+        assertFalse(service.mayPlaceStand(stall(), owner))
+    }
+
+    @Test fun `mob bucket setting defaults on for owners and persists when disabled`() {
+        val personal = stall().copy(id = StallId("s2"), regionId = "s2", owner = OwnerRef.solo(owner), members = setOf(visitor))
+        stalls.create(personal)
+        assertTrue(service.mayReleaseMobBucket(personal, owner))
+        assertFalse(service.mayReleaseMobBucket(personal, visitor))
+        assertFalse(service.mayReleaseMobBucket(stall(), owner))
+        every { guilds.hasShopPermission(owner, guild, GuildProvider.GuildPermission.EDIT_SHOP_STOCK) } returns true
+        assertTrue(service.mayReleaseMobBucket(stall(), owner))
+        assertFalse(service.mayReleaseMobBucket(stall(), visitor))
+        service.edit(owner, "s2") { it.copy(allowMobBuckets = false) }
+        val reloaded = StallAccessSettingsService(stalls, repo, guilds, gate)
+        assertFalse(reloaded.mayReleaseMobBucket(personal, owner))
+        assertTrue(reloaded.mayReleaseMobBucket(stall(), owner))
+        stalls.invalidate("s1")
+        assertFalse(reloaded.mayReleaseMobBucket(stall(), owner))
     }
 
     @Test fun `entry exception requires a current blacklist`() {

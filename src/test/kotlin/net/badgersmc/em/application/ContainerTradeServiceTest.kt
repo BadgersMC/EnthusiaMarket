@@ -381,7 +381,7 @@ class ContainerTradeServiceTest {
 
         val containerInv = mockk<Inventory>(relaxed = true)
         // Simulate container full — addItem returns a map with leftover items
-        every { containerInv.addItem(any()) } returns hashMapOf(0 to mockk<ItemStack>(relaxed = true))
+        every { containerInv.addItem(any()) } answers { hashMapOf(0 to firstArg<Array<out ItemStack>>().single()) }
 
         val container = mockk<Container>(relaxed = true)
         every { container.inventory } returns containerInv
@@ -982,6 +982,11 @@ class ContainerTradeServiceTest {
         every { playerInv.addItem(containerItem1) } returns hashMapOf(0 to leftover1)
         every { playerInv.addItem(containerItem2) } returns hashMapOf(0 to leftover2)
         every { playerInv.addItem(templateItem) } returns hashMapOf()
+        val reclaimed = mutableListOf<Int>()
+        every { playerInv.removeItem(any()) } answers {
+            reclaimed += firstArg<Array<out ItemStack>>().single().amount
+            hashMapOf()
+        }
         every { playerInv.storageContents } returns arrayOf()
         every { playerInv.contents } returns arrayOf()
 
@@ -1017,10 +1022,7 @@ class ContainerTradeServiceTest {
         verify { playerInv.removeItem(containerItem2) }
         verify { playerInv.addItem(containerItem1) }
         verify { playerInv.addItem(containerItem2) }
-        // Verify per-item quantity: answers{} tracks the setter so the getter
-        // reflects the final amounts set by the rollback.
-        assertEquals(9, item1Amount, "containerItem1: 12 taken - 3 leftover = 9 rolled back")
-        assertEquals(6, item2Amount, "containerItem2: 8 taken - 2 leftover = 6 rolled back")
+        assertEquals(listOf(9, 6), reclaimed, "Reclaim only the portion that made it into the recipient")
     }
 
     @Test

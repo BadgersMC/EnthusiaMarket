@@ -203,6 +203,7 @@ class StallContainerInspectionTest {
 
     @Test fun `helper toggles click inspection and ordinary click returns when switched off`() {
         every { player.hasPermission("enthusiastaff.identity.helper") } returns true
+        every { player.server.pluginManager.getPlugin("EnthusiaStaff") } returns null
         val click = blockClick()
         inspection.onContainerInteract(click)
         verify(exactly = 0) { click.setUseInteractedBlock(any()); player.openInventory(any<Inventory>()) }
@@ -216,9 +217,14 @@ class StallContainerInspectionTest {
         verify(exactly = 1) { player.openInventory(preview); logger.info(any<String>()) }
         verify(exactly = 0) { container.inventory }
 
+        every { block.type } returns Material.CHEST
+        inspection.onContainerInteract(blockClick())
+        verify(exactly = 2) { player.openInventory(preview); logger.info(any<String>()) }
+
         inspection.toggle(player)
         inspection.onContainerInteract(click)
-        verify(exactly = 1) { click.setUseInteractedBlock(Event.Result.DENY); player.openInventory(preview) }
+        verify(exactly = 1) { click.setUseInteractedBlock(Event.Result.DENY) }
+        verify(exactly = 2) { player.openInventory(preview) }
     }
 
     @Test fun `active staff can inspect and losing the session removes click inspection`() {
@@ -264,8 +270,13 @@ class StallContainerInspectionTest {
         verify(exactly = 0) { container.snapshotInventory; logger.info(any<String>()) }
     }
 
-    @Test fun `tagged Staff Mode tools retain their action during click inspection`() {
-        every { player.hasPermission("enthusiastaff.rank.helper") } returns true
+    @Test fun `active staff can inspect a barrel with a tagged Staff Mode tool`() {
+        val staff = mockk<Plugin>()
+        val provider = RegisteredServiceProvider(StaffSessionService::class.java,
+            StaffSessionService { it == actorId }, ServicePriority.Normal, staff)
+        every { staff.isEnabled } returns true
+        every { player.server.pluginManager.getPlugin("EnthusiaStaff") } returns staff
+        every { player.server.servicesManager.getRegistrations(staff) } returns listOf(provider)
         inspection.toggle(player)
         val click = blockClick()
         val item = mockk<ItemStack>(relaxed = true)
@@ -273,7 +284,8 @@ class StallContainerInspectionTest {
         every { item.itemMeta.persistentDataContainer.has(key, org.bukkit.persistence.PersistentDataType.STRING) } returns true
         every { click.item } returns item
         inspection.onContainerInteract(click)
-        verify(exactly = 0) { click.setUseInteractedBlock(any()); player.openInventory(any<Inventory>()) }
+        verify(exactly = 1) { click.setUseInteractedBlock(Event.Result.DENY); player.openInventory(preview); logger.info(any<String>()) }
+        verify(exactly = 0) { container.inventory }
     }
 
     @Test fun `helper can list a barrel without line of sight and exclude an overlapping stall`() {

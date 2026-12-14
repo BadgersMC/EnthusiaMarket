@@ -10,4 +10,7 @@ import java.util.UUID
  */
 interface PermissionChecker {
     fun has(player: UUID, node: String): Boolean
+
+    /** True only for an exact effective legacy grant with no effective primary override. */
+    fun hasExactFallback(player: UUID, primaryNode: String, legacyNode: String): Boolean = false
 }

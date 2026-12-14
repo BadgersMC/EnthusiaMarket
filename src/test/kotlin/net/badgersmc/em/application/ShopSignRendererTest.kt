@@ -15,14 +15,14 @@ class ShopSignRendererTest {
     @Test fun `enchanted book names and levels fit common signs`() {
         for ((name, suffix) in listOf("Unbreaking" to " III", "Protection" to " IV", "Silk Touch" to "")) {
             val lines = r.lines(SignDirection.SELL, "enchanted_book", 1, "15",
-                enchantedBook = ShopSignRenderer.EnchantedBookLabel(name, suffix))
+                compactLabel = ShopSignRenderer.CompactItemLabel(name, suffix))
             assertEquals("1x $name$suffix", plain.serialize(lines[1]))
         }
     }
 
     @Test fun `long enchanted book names keep their level and additional count`() {
         val lines = r.lines(SignDirection.SELL, "enchanted_book", 1, "15",
-            enchantedBook = ShopSignRenderer.EnchantedBookLabel("Bane of Arthropods", " V +2"))
+            compactLabel = ShopSignRenderer.CompactItemLabel("Bane of Arthropods", " V +2"))
         assertEquals("1x Bane of… V +2", plain.serialize(lines[1]))
     }
 

@@ -24,6 +24,8 @@ class StallAccessLayoutTest {
         assertEquals(StallAccessLayout.visitorCapabilities, capabilities.toSet())
         assertEquals(capabilities.size, capabilities.toSet().size)
         assertTrue(StallAccessLayout.visitor.count { it.toggle == Toggle.IncomingPotions } == 1)
+        assertEquals(StallAccessLayout.Placed(Toggle.MobBuckets, 6, 3),
+            StallAccessLayout.visitor.single { it.toggle == Toggle.MobBuckets })
         assertTrue(StallAccessSettings.PRIVILEGED.none { it in capabilities }, "owner-only settings stay off the visitor page")
     }
 

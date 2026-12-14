@@ -48,6 +48,32 @@ Type part of an enchantment name and press Tab to complete it. Type a space afte
 
 Market checks the enchantments stored on the book, including books inside searchable shulkers and bundles. Use the `enchant:` prefix to search only books when an enchantment name also matches an item name or prefix. Use `item:enchanted_book` to find all enchanted books.
 
+## Potions
+
+Search by potion name, optionally followed by its level. Use `potion:` to search only for potions. You can also specify `splash`, `lingering`, or `drinkable` before the name.
+
+```text
+/finditem Strength II
+/finditem potion:splash strength 2
+/finditem potion:extended strength
+```
+
+Potion searches include items inside searchable shulkers and bundles. Potion shop signs show the potion name and level, such as **Strength II**.
+
+## Music discs
+
+Use `/finditem Discs` to browse shops trading music discs, including discs in searchable shulkers or bundles. Tab completion offers **Discs**. Search by track title or use `disc:` to match a specific record, including numbered discs.
+
+```text
+/finditem Discs
+/finditem category:Discs
+/finditem Pigstep
+/finditem disc:creator (music box)
+/finditem disc:5
+```
+
+The shop sign displays the track title. Long titles may be shortened to fit.
+
 ## Filter by direction
 
 Click **Shop Type** (the hopper in the top row) to cycle through:
@@ -74,8 +100,11 @@ Use `category:<name>` to select a defined group, or `item:<material>` for one ex
 | `food`, `farming` | Edible items; crops/seeds/growing supplies |
 | `ores`, `ore_blocks`, `materials` | Existing broad ore/resource group; ore blocks/ancient debris; crafting resources |
 | `potions`, `brewing`, `enchanting` | Potion items; ingredients/equipment; books/enchanting supplies |
+| `discs` | Complete music discs |
 | `storage`, `shulker` | Containers including bundles; all shulker-box colors |
 | `transport`, `workstations`, `drops` | Travel/rails; crafting/processing blocks; mob drops |
+| `wool` | All 16 wool block colors; does not include carpets or banners |
+| `dyes` | All 16 dye items; does not include raw dye ingredients |
 
 Groups overlap deliberately: axes are Tools, Weapons and Combat; flowers are Flowers, Foliage and Decoration. Classification uses the actual material, not an item's custom display name. Enchanting does not mean every enchanted tool; look up the tool's category or material.
 

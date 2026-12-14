@@ -16,6 +16,7 @@ data class StallAccessSettings(
     val allowIncomingPotions: Boolean = false,
     val allies: Map<String, Set<StallCapability>> = emptyMap(),
     val revision: Long = 0,
+    val allowMobBuckets: Boolean = true,
 ) {
     init {
         require(blacklist.size <= 256 && allies.size <= 64 && blockedEffects.size <= 64)

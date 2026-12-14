@@ -12,11 +12,13 @@ import org.bukkit.Bukkit
 
 /** Only open the WorldGuard gates guarded by Market; never add allies as building members. */
 class StallAccessProjection {
+    internal var syncMobBucketRegions: (Stall) -> Unit = {}
     fun apply(stall: Stall, settings: StallAccessSettings) {
         val world = Bukkit.getWorld(stall.world) ?: return
         val manager = WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world)) ?: return
         val region = manager.getRegion(stall.regionId) ?: return
         stamp(region, settings)
+        syncMobBucketRegions(stall)
         // The durable policy is reapplied at startup; a region-store failure must not undo the policy.
         runCatching { manager.save() }
     }

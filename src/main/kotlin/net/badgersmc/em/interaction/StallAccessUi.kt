@@ -1,5 +1,6 @@
 package net.badgersmc.em.interaction
 
+import net.badgersmc.em.application.StallManagerBlacklistException
 import net.badgersmc.nexus.i18n.LangService
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -25,6 +26,7 @@ internal object StallAccessUi {
     }
 
     fun failure(context: String, failure: Throwable): String {
+        if (failure is StallManagerBlacklistException) return labels.text("error.manager_blacklist")
         diagnostics.log(Level.WARNING, "Stall setting could not be confirmed: $context", failure)
         return labels.text("error.setting_failed")
     }

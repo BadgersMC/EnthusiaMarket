@@ -1389,3 +1389,22 @@ No repository-local EARS validator or SPEAR state helper was found; requirements
 - [x] Reproduce denied movement with an active Staff Mode session.
 - [x] Check the live Staff session for entry through a confirmed blacklist.
 - [ ] Verify walk-in, teleport, and ejection when Staff Mode ends on the Market server after activation.
+
+## REQ-436 - Owner mob buckets
+
+- [x] Add and persist the default-on setting under /stallaccess settings.
+- [x] Filter player releases by current owner or guild stock rights and editable stall interior.
+- [x] Keep the original WorldGuard spawn policy for unpaired spawns and check stall caps before emptying.
+- [ ] Verify the player-click flow on a staging client before activation.
+
+- [x] Reproduce the waterlogged split at a stall wall and verify both wall directions, in-stall release and collision lift with the corrected policy.
+
+- [x] Cover a Market parent that denies ordinary spawns. A WorldGuard 7.0.21 fixture reproduced the bucket cancellation on the 1.0.101 baseline (run 20261210T031059Z-5405754b2e). Regression coverage includes a same-priority independent deny and direct stall deny.
+
+The candidate passed the inherited-region scenario on Paper 26.3 with WorldGuard 7.0.21 (run 20261210T031536Z-da437aca9a). The fixture exercised a released fish, a waterlogged in-stall release, both boundary directions, a collision lift, a same-priority independent spawn denial, an unpaired spawn, visitor access and the owner toggle. This isolates the protection decisions without a live player click.
+
+## Saved potion-only stock comparison
+
+- [x] Run a native barrel fixture using the production matcher and real listing serialization.
+- [x] Preserve existing strict fields while comparing the saved and stocked variants on copies.
+- [ ] Obtain hosted CI and verify the affected listing with an ordinary player after authorized activation.

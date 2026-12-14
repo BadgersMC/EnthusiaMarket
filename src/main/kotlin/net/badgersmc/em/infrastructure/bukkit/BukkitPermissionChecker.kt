@@ -21,4 +21,16 @@ class BukkitPermissionChecker : PermissionChecker {
         val online = Bukkit.getPlayer(player) ?: return false
         return online.hasPermission(node)
     }
+
+    override fun hasExactFallback(player: UUID, primaryNode: String, legacyNode: String): Boolean {
+        val online = Bukkit.getPlayer(player) ?: return false
+        // A canonical deny (including a permission provider's context-specific override) wins.
+        if (online.isPermissionSet(primaryNode) || !online.hasPermission(legacyNode)) return false
+        val effective = online.effectivePermissions
+        // hasPermission alone may resolve through a wildcard or default. Never use that as
+        // evidence that the specific reward was granted. Conflicting entries fail closed.
+        return effective.any { it.permission.equals(legacyNode, ignoreCase = true) && it.value } &&
+            effective.none { !it.value && (it.permission.equals(primaryNode, ignoreCase = true) ||
+                it.permission.equals(legacyNode, ignoreCase = true)) }
+    }
 }

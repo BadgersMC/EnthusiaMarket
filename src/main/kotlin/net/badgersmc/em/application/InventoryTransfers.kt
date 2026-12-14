@@ -3,83 +3,30 @@ package net.badgersmc.em.application
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 
-@Suppress("CyclomaticComplexMethod")
 internal fun transferSimilar(
     source: Inventory,
     dest: Inventory,
     template: ItemStack,
     amount: Int,
 ): TransferResult {
-    val contents = source.storageContents
-    if (!contents.isNullOrEmpty()) {
-        val rejected = transferRejection(source, dest, template, amount)
-        if (rejected != null) return rejected
-        moveMatchingStacks(TransferInventories(source, dest, contents), template, amount)?.let { return it }
+    if (!source.storageContents.isNullOrEmpty()) {
+        if (!ItemStackMatch.containsAtLeastSimilar(source, template, amount)) return TransferResult.SourceFailure()
+        if (!ItemStackMatch.canFitSimilar(dest, template, amount)) return TransferResult.DestFull()
     }
-    return transferBatch(source, dest, template, amount)
-}
-
-private fun transferRejection(source: Inventory, dest: Inventory, template: ItemStack, amount: Int): TransferResult? {
-    fun remainder() = mapOf(0 to template.clone().apply { this.amount = amount })
-    if (!ItemStackMatch.containsAtLeastSimilar(source, template, amount)) return TransferResult.SourceFailure(remainder())
-    if (!ItemStackMatch.canFitSimilar(dest, template, amount)) return TransferResult.DestFull(remainder())
-    return null
-}
-
-private fun transferBatch(source: Inventory, dest: Inventory, template: ItemStack, amount: Int): TransferResult {
-    val batch = template.clone().apply { this.amount = amount }
-    val removed = source.removeItem(batch)
-    if (removed.isNotEmpty()) return TransferResult.SourceFailure(removed)
-    val leftover = dest.addItem(batch)
-    if (leftover.isNotEmpty()) {
-        source.addItem(batch)
-        return TransferResult.DestFull(leftover)
+    val (collected, missing) = removeAndCollectSimilar(source, template, amount)
+    if (missing.isNotEmpty()) {
+        return TransferResult.SourceFailure(InventoryTradeDelivery.restoreItems(source, collected))
     }
-    return TransferResult.Success
-}
-
-private data class TransferInventories(val source: Inventory, val dest: Inventory, val contents: Array<out ItemStack?>)
-
-private fun moveMatchingStacks(inventories: TransferInventories, template: ItemStack, amount: Int): TransferResult? {
-    val (source, dest, contents) = inventories
-    val sourceBefore = contents.map { it?.clone() }.toTypedArray()
-    val destBefore = dest.storageContents.map { it?.clone() }.toTypedArray()
-    fun rollback(result: TransferResult): TransferResult {
-        source.storageContents = sourceBefore
-        dest.storageContents = destBefore
-        return result
+    val delivery = InventoryTradeDelivery.deliver(dest, collected)
+    if (delivery.leftoverAmount > 0) {
+        return TransferResult.DestFull(InventoryTradeDelivery.rollback(dest, source, delivery))
     }
-    var remaining = amount
-    for (item in matchingItems(contents, template)) {
-        val take = minOf(item.amount, remaining)
-        val batch = item.clone().apply { this.amount = take }
-        val removed = source.removeItem(batch.clone())
-        if (removed.isNotEmpty()) return rollback(TransferResult.SourceFailure(removed))
-        val overflow = dest.addItem(batch)
-        if (overflow.isNotEmpty()) return rollback(TransferResult.DestFull(overflow))
-        remaining -= take
-        if (remaining <= 0) return TransferResult.Success
-    }
-    return null
+    return TransferResult.Success(delivery)
 }
 
 /**
- * Removes items matching [template] from [source] using
- * [ItemStackMatch.isSimilarIgnoringDamageNullZero] instead of Bukkit's
- * strict equality. Clones matched items from the inventory so their
- * real metadata (including nullable Damage tag) is preserved in the
- * removeItem call. Returns leftovers if the full amount can't be removed.
- */
-@Suppress("CyclomaticComplexMethod")
-internal fun removeSimilar(source: Inventory, template: ItemStack, amount: Int): Map<Int, ItemStack> {
-    return removeAndCollectSimilar(source, template, amount).second
-}
-
-/**
- * Like [removeSimilar] but also collects the cloned items that were removed
- * from the source inventory (preserving their real NBT/components).
- * REQ-301: returned collected items are the actual container items, to be
- * delivered to the player instead of the deserialized template.
+ * Collect only storage items actually removed, retaining exact metadata.
+ * Only disposable arguments go to removeItem: the API can resize its argument.
  * Returns (collected: List<ItemStack>, leftovers: Map<Int, ItemStack>).
  */
 internal fun removeAndCollectSimilar(
@@ -89,22 +36,20 @@ internal fun removeAndCollectSimilar(
     matches: (ItemStack) -> Boolean = { ItemStackMatch.isSimilarIgnoringDamageNullZero(it, template) },
 ): Pair<List<ItemStack>, Map<Int, ItemStack>> {
     val collected = mutableListOf<ItemStack>()
+    val contents = source.storageContents.orEmpty()
     var remaining = amount
-    for (item in source.contents.orEmpty().asSequence().filterNotNull().filter(matches)) {
-        val take = minOf(item.amount, remaining)
-        val batch = item.clone().apply { this.amount = take }
-        source.removeItem(batch)
-        collected.add(batch)
-        remaining -= take
-        if (remaining <= 0) return collected to emptyMap()
+    // An adapter without a storage view can still perform an exact template removal.
+    val candidates = if (contents.isEmpty()) listOf(template to amount)
+        else contents.filterNotNull().filter(matches).map { it.clone() to it.amount }
+    for ((item, available) in candidates) {
+        if (remaining <= 0) break
+        val take = minOf(available, remaining)
+        if (take <= 0) continue
+        val leftover = source.removeItem(item.clone().apply { this.amount = take }).values.sumOf { it.amount }
+        val taken = take - leftover.coerceIn(0, take)
+        if (taken > 0) collected.add(item.clone().apply { this.amount = taken })
+        remaining -= taken
+        if (leftover > 0) break
     }
-    if (remaining <= 0) return collected to emptyMap()
-    // Fallback for test mocks — use template
-    val batch = template.clone().apply { this.amount = remaining }
-    val leftovers = source.removeItem(batch)
-    if (leftovers.isEmpty()) collected.add(batch)
-    return collected to leftovers
+    return collected to if (remaining <= 0) emptyMap() else mapOf(0 to template.clone().apply { this.amount = remaining })
 }
-
-private fun matchingItems(contents: Array<out ItemStack?>?, template: ItemStack): Sequence<ItemStack> =
-    contents.orEmpty().asSequence().filterNotNull().filter { ItemStackMatch.isSimilarIgnoringDamageNullZero(it, template) }

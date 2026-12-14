@@ -4,15 +4,31 @@ package net.badgersmc.em.application
 class MarketSearchSuggestions(
     private val materials: List<String>,
     enchantments: List<EnchantmentOption>,
+    potionTypes: List<String> = emptyList(),
 ) {
     data class EnchantmentOption(val namespace: String, val key: String, val maxLevel: Int)
 
     private val options = enchantments.sortedBy { "${it.namespace}:${it.key}" }
 
+    private val potionNames = potionTypes.flatMap { type ->
+        val base = type.removePrefix("long_").removePrefix("strong_")
+        val suffix = when {
+            type.startsWith("long_") -> " Long"
+            type.startsWith("strong_") -> " II"
+            else -> ""
+        }
+        listOf(base, MarketPotionSearch.canonical(base)).map { EnchantmentText.name(it) + suffix }
+    }.distinct().sorted()
+
+    private val discTitles = materials.mapNotNull { material ->
+        MusicDiscTitle.signLabel(material)?.let { it.name + it.suffix }
+    }.plus(MusicDiscTitle.rewardTitles).distinct().sorted()
+
     fun matching(typed: String): List<String> {
         val materialsAndCategories = MaterialSuggestions.matching(materials, typed)
+        val itemNames = namedItemSuggestions(typed)
         val explicit = typed.startsWith(ENCHANT_SELECTOR, ignoreCase = true)
-        if (!explicit && ':' in typed) return materialsAndCategories
+        if (!explicit && ':' in typed) return (materialsAndCategories + itemNames).distinct()
         val term = if (explicit) typed.substring(ENCHANT_SELECTOR.length) else typed
         val namespaced = explicit && ':' in term
         val keyed = namespaced || '_' in term
@@ -21,7 +37,17 @@ class MarketSearchSuggestions(
             complete(name, option.maxLevel, term)
         }
         val prefix = if (explicit) ENCHANT_SELECTOR else ""
-        return (materialsAndCategories + enchantments.map { prefix + it }).distinct()
+        return (materialsAndCategories + enchantments.map { prefix + it } + itemNames).distinct()
+    }
+
+    private fun namedItemSuggestions(typed: String): List<String> {
+        if (typed.isBlank()) return emptyList()
+        return when (typed.substringBefore(':', "").lowercase(java.util.Locale.ROOT)) {
+            "potion" -> potionNames.map { "potion:$it" }
+            "disc" -> discTitles.map { "disc:$it" }
+            "" -> potionNames + discTitles
+            else -> emptyList()
+        }.filter { it.startsWith(typed, ignoreCase = true) }
     }
 
     private fun suggestionName(option: EnchantmentOption, explicit: Boolean, namespaced: Boolean, keyed: Boolean): String? {

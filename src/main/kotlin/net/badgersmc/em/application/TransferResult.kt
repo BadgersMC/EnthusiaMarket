@@ -1,16 +1,13 @@
 package net.badgersmc.em.application
 
-import org.bukkit.inventory.ItemStack
-
 /**
- * Transfers [amount] items matching [template] (by [ItemStack.isSimilar]) from
- * [source] to [dest], preserving the original item stacks including display names
- * and NBT. Atomic — preflights source count and dest capacity before mutating
- * either inventory. Returns [TransferResult.Success] when the full amount was
- * transferred.
+ * Transfers the requested items matching the template from
+ * source to destination, preserving actual item metadata. A success carries
+ * exact delivery evidence for payment rollback. Failures distinguish a fully
+ * restored attempt from an incomplete recovery.
  */
 internal sealed class TransferResult {
-    data object Success : TransferResult()
-    data class SourceFailure(val leftover: Map<Int, ItemStack>) : TransferResult()
-    data class DestFull(val leftover: Map<Int, ItemStack>) : TransferResult()
+    data class Success(val delivery: InventoryTradeDelivery.Result) : TransferResult()
+    data class SourceFailure(val restored: Boolean = true) : TransferResult()
+    data class DestFull(val restored: Boolean = true) : TransferResult()
 }

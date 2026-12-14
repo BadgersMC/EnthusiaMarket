@@ -45,6 +45,7 @@ open class EnthusiaMarket : JavaPlugin() {
     private var headUploadClientCache: net.badgersmc.em.websync.HeadUploadClientCache? = null
     private var moderationProvider: net.badgersmc.em.infrastructure.moderation.MarketModerationProvider? = null
     private var finderTrail: net.badgersmc.em.infrastructure.listeners.FinderTrailService? = null
+    private var stallMobBucketGuard: net.badgersmc.em.infrastructure.listeners.StallMobBucketGuard? = null
     private var stallEffectGuard: net.badgersmc.em.infrastructure.listeners.StallEffectGuard? = null
     private var stallAccessRefresh: net.badgersmc.em.infrastructure.listeners.StallAccessRefreshWorker? = null
 
@@ -171,6 +172,14 @@ open class EnthusiaMarket : JavaPlugin() {
             ctx.getBean(net.badgersmc.em.domain.ports.GuildProvider::class), marketMutationGate,
         )
         net.badgersmc.em.infrastructure.bootstrap.StallAccessBeans.registerSettings(ctx, accessSettings)
+        val mobBuckets = net.badgersmc.em.infrastructure.listeners.StallMobBucketGuard(
+            ctx.getBean(net.badgersmc.em.infrastructure.listeners.StallAccessRegions::class),
+            ctx.getBean(net.badgersmc.em.domain.ports.RegionProvider::class),
+            accessSettings,
+            cfg.market.parentRegion,
+        )
+        ctx.registerBean("stallMobBucketGuard", net.badgersmc.em.infrastructure.listeners.StallMobBucketGuard::class, mobBuckets)
+        stallMobBucketGuard = mobBuckets
         val accessProjection = net.badgersmc.em.infrastructure.listeners.StallAccessProjection()
         ctx.registerBean("stallAccessProjection", net.badgersmc.em.infrastructure.listeners.StallAccessProjection::class, accessProjection)
         applyStallAccessPolicies(trackedStalls, accessSettings, accessProjection)
@@ -339,6 +348,16 @@ open class EnthusiaMarket : JavaPlugin() {
             throw RuntimeException("Failed to register listeners — disabling plugin. ${e.message}", e)
         }
 
+        check(org.bukkit.event.HandlerList.getRegisteredListeners(this).any { it.listener === mobBuckets }) {
+            "Stall mob bucket listener did not register"
+        }
+        accessProjection.syncMobBucketRegions = mobBuckets::sync
+        trackedStalls.all().forEach(mobBuckets::sync)
+        stallRepository.onCommittedStall { stall ->
+            if (Bukkit.isPrimaryThread()) mobBuckets.sync(stall)
+            else server.scheduler.runTask(this, Runnable { mobBuckets.sync(stall) })
+        }
+
         // Phase 6.5: Eagerly construct the schedulers. Nexus DI is lazy —
         // nothing else depends on these beans, so without an explicit
         // getBean their @PostConstruct start() never runs and rent
@@ -385,14 +404,11 @@ open class EnthusiaMarket : JavaPlugin() {
             }
         }.runTaskTimer(this, 20L, 60L)
 
-        // Container stock sign refresh — 50 shops per tick, cycles through all shops
-        // continuously. Scales to 1000+ shops without tick-stealing. Flushes DB writes
-        // at the end of each full cycle. Runs every 4 ticks to spread load; stock drift
-        // from hoppers/pipes happens over seconds, not milliseconds.
+        // Spread the existing 50-shop refresh across four ticks.
         val stockRefresh = ctx.getBean<net.badgersmc.em.infrastructure.listeners.ContainerStockListener>()
         Bukkit.getScheduler().runTaskTimer(this, Runnable {
-            stockRefresh.refreshBatch(50)
-        }, 20L, 4L)
+            stockRefresh.refreshTick()
+        }, 20L, 1L)
 
         // M-20: one-time backfill of sell_material for shops written before V018.
         // Off the main thread + fail-open so a large table or a DB hiccup can't stall boot.
@@ -550,6 +566,7 @@ open class EnthusiaMarket : JavaPlugin() {
 
     private fun closeStallServices() {
         runCatching { moderationProvider?.close() }
+        runCatching { stallMobBucketGuard?.close() }
         runCatching { stallEffectGuard?.close() }
         runCatching { stallAccessRefresh?.close() }
     }

@@ -53,14 +53,36 @@ Staff with an active EnthusiaStaff session on the Market server can walk or tele
 
 ## Click inspection mode
 
-`/stallaccess inspectmode` toggles click inspection. Staff must have an active EnthusiaStaff session. Helpers can toggle it directly. Right-click a chest or barrel in a single registered stall with an empty hand or a regular item. Tagged Staff Mode tools retain their own actions. Click inspection starts disabled and resets on logout. The mode rechecks access on every inspection click.
+`/stallaccess inspectmode` toggles click inspection. Helpers can use it outside Staff Mode. Other staff use it with an active EnthusiaStaff session. Right-click a chest or barrel in one registered stall with any held item, including a Staff Mode tool. Click inspection starts disabled and resets on logout. Market rechecks access on every inspection click.
 
 Click inspection opens the same detached, read-only inventory and records the same successful-open audit line as the coordinate command. Its interaction denies both normal container use and item use. The off-hand event cannot open a second snapshot. Clicks outside stalls and ordinary clicks while the toggle is off follow their existing rules.
 
-The baseline accepted coordinates through the command only. Review of EnthusiaStaff's dispatcher showed that tagged tools can act even when a block click is denied, so click inspection leaves those items with Staff. All 23 focused tests passed. Coverage includes command registration, Helper and active Staff Mode access, turning the toggle off, logout, session loss, duplicate hand events, overlapping regions, the Staff tool boundary, and the existing read-only guards. Local Gradle used the Gson classpath-ordering init script. No project-local EARS validator was present. The mobile simulation was exercised at 390 pixels. Native player acceptance remains pending.
+EnthusiaStaff gives container right-clicks precedence over its tagged-tool handler. The Market inspection listener consumes the container and item uses before opening the snapshot. Regression coverage includes Helper access outside Staff Mode, tagged tools, session loss, duplicate hand events, overlapping stalls and the read-only guards.
+
+## Closed stall doors
+
+In Staff Mode, stand next to a closed stall door or fence gate and **sneak + left-click** to pass through. The landing space must be clear, supported and within a loaded chunk. Market leaves the door closed and logs successful passage. Normal teleports, visitor door permissions and Staff Mode tool actions outside stalls retain their existing checks. Native player acceptance remains pending.
+
+The tagged-tool regression failed on the previous inspection listener. It passed after the change, along with 25 focused tests covering both container types, Helper access without Staff Mode, door and gate passage, session requirements, blocked destinations and cancelled teleports. The Velocity command whitelist now allows the existing `/stallaccess` route. The Market code is awaiting deployment.
 
 ## Containers behind doors
 
 `/stallaccess containers <stall>` lists the loaded chests and barrels belonging exclusively to that stall, including containers behind doors. Select **Inspect** to open the same read-only, audited snapshot. The list shows eight entries per page with links to continue. Selection rechecks permission, the stall, the block type, and chunk availability. Searching never loads chunks or opens doors. Active Staff Mode sessions and the coordinate command's existing permissions can use this list.
 
 All 27 focused tests passed after adding the list, including command routing and a Helper lookup that emits a link for a barrel without opening any inventory and excludes an overlapping chest. The updated mobile simulation verified listing and inspecting a barrel behind a door. Native client verification remains pending.
+
+### Manager blacklist feedback
+
+When an edit would blacklist a current stall manager, the service shall refuse it before saving and the player shall receive the localized denial. This expected refusal shall not be logged as an uncertain settings save. Unexpected failures shall retain the existing warning and safe player message. Tests cover the refusal, persistence of the previous blacklist, localized feedback and preservation of genuine failure logging.
+
+### Personal drops in protected stalls (REQ-374 through REQ-376)
+
+When visitor pickup is off, a visitor may recover an item they personally dropped inside the stall. This does not grant ordinary pickup, depend on the owner being online, or change the owner's settings.
+
+- Observe only successful player drops. The player and item must both be in the same single stall at drop and pickup. Recheck normal entry (not the Staff Mode inspection exception), blocked effects and the current ownership and moderation revision. Reject stale or reserved access.
+- Track the live item entity, not its stack, name or thrower. An unobserved item, a newly loaded entity or an item from a previous listener session has no exception. No item metadata or player data is written.
+- Let matching personal drops stack. Keep them separate from other players' drops and unrelated items. If a mixed merge proceeds anyway, discard both claims. Never undo cancellation by another plugin.
+
+For isolated acceptance, disable visitor pickup in one occupied stall. Have visitor A drop two diamonds and then one, visitor B drop three, and leave four loose diamonds nearby. Only A's two stacks should merge. Each visitor should be able to recover exactly three diamonds; the four loose diamonds should stay on the ground. Repeat with a blacklist, a blocked effect, an overlapping stall and a change in ownership. Verify that ordinary pickup still works outside the protected stall.
+
+`StallPersonalDropTest` exercises the event handlers and cached access policy. The local Leaf check uses synthetic server players and a fixture region, not the deployed WorldGuard layout or connected player clients.

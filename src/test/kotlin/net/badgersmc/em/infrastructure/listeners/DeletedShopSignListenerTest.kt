@@ -15,6 +15,8 @@ import org.bukkit.block.data.type.WallSign
 import org.bukkit.block.sign.Side
 import org.bukkit.block.sign.SignSide
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.util.UUID
 
 class DeletedShopSignListenerTest {
@@ -24,8 +26,9 @@ class DeletedShopSignListenerTest {
     private val world = mockk<World>()
     private val listener = DeletedShopSignListener(shops)
 
-    @Test
-    fun `delete blanks only the front of the listing`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["[SELL]", "[SELL] Long", "[SELL] 1x", "[SELL] Long 7x"])
+    fun `delete blanks only the front of the listing`(header: String) {
         val block = mockk<Block>()
         val sign = mockk<Sign>(relaxed = true)
         val front = mockk<SignSide>(relaxed = true)
@@ -34,7 +37,7 @@ class DeletedShopSignListenerTest {
         every { block.blockData } returns mockk<WallSign> { every { facing } returns BlockFace.SOUTH }
         every { block.state } returns sign
         every { sign.getSide(Side.FRONT) } returns front
-        every { front.line(0) } returns Component.text("[SELL]")
+        every { front.line(0) } returns Component.text(header)
         listener.clearListing(world, shop.copy(direction = SignDirection.SELL))
         for (i in 0..3) verify(exactly = 1) { front.line(i, Component.empty()) }
         verify(exactly = 1) { sign.update(false, false) }

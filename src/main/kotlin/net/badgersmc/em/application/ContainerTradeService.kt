@@ -160,41 +160,43 @@ open class ContainerTradeService(
         }
         val scaledStack = sellStack.clone().apply { amount = totalAmount }
         val result = transferSimilar(ctx.player.inventory, ctx.containerInv, sellStack, totalAmount)
-        when (result) {
-            is TransferResult.Success -> {}
-            is TransferResult.SourceFailure -> return ContainerTradeResult.Failure("Not enough items in inventory")
-            is TransferResult.DestFull -> return ContainerTradeResult.Failure("Container is full")
+        return when (result) {
+            is TransferResult.Success -> processBuyPayment(shop, ctx, scaledStack, effectiveCost, result.delivery)
+            is TransferResult.SourceFailure -> inventoryFailure(ctx.player, "Not enough items in inventory", result.restored)
+            is TransferResult.DestFull -> inventoryFailure(ctx.player, "Container is full", result.restored)
         }
-
-        return processBuyPayment(shop, ctx, scaledStack, effectiveCost)
     }
 
     /** Handles payment flow: withdraw from shop owner → deposit to player. */
-    private fun processBuyPayment(shop: Shop, ctx: TradeContext, sellStack: ItemStack, cost: Long): ContainerTradeResult {
+    private fun processBuyPayment(
+        shop: Shop, ctx: TradeContext, sellStack: ItemStack, cost: Long, delivery: InventoryTradeDelivery.Result,
+    ): ContainerTradeResult {
         val guildId = ctx.guildId
         if (cost > 0L) {
             if (!withdrawFromShop(guildId, ctx.ownerUuid, cost, ctx.player.name)) {
-                return buyPaymentWithdrawFailed(ctx, sellStack, guildId)
+                return buyPaymentWithdrawFailed(ctx, delivery, guildId)
             }
             if (!economy.deposit(ctx.player.uniqueId, cost)) {
-                return buyPaymentDepositFailed(ctx, sellStack, guildId, cost)
+                return buyPaymentDepositFailed(ctx, delivery, guildId, cost)
             }
         }
         publishShopTransaction(TransactionEventData(ctx.player, ctx.ownerUuid, sellStack, sellStack.amount, cost, shop.id, shop.direction, ctx.guildId, shop.stallId))
         return ContainerTradeResult.Success("Sold ${sellStack.amount}x for $cost")
     }
 
-    private fun buyPaymentWithdrawFailed(ctx: TradeContext, sellStack: ItemStack, guildId: UUID?): ContainerTradeResult {
-        val returned = rollbackContainerAndPlayer(ctx.containerInv, ctx.player, sellStack)
+    private fun buyPaymentWithdrawFailed(ctx: TradeContext, delivery: InventoryTradeDelivery.Result, guildId: UUID?): ContainerTradeResult {
+        val returned = rollbackBuyItems(ctx, delivery)
         return ContainerTradeResult.CompensationFailed(
             error = guildPaymentFailure(guildId, "Owner payment failed").reason,
             compensation = if (returned) "Item returned" else "Item return failed — contact staff"
         )
     }
 
-    private fun buyPaymentDepositFailed(ctx: TradeContext, sellStack: ItemStack, guildId: UUID?, cost: Long): ContainerTradeResult {
+    private fun buyPaymentDepositFailed(
+        ctx: TradeContext, delivery: InventoryTradeDelivery.Result, guildId: UUID?, cost: Long,
+    ): ContainerTradeResult {
         val refunded = refundShop(guildId, ctx.ownerUuid, cost, ctx.player.name)
-        val returned = rollbackContainerAndPlayer(ctx.containerInv, ctx.player, sellStack)
+        val returned = rollbackBuyItems(ctx, delivery)
         return ContainerTradeResult.CompensationFailed(
             error = "Player deposit failed",
             compensation = when {
@@ -322,8 +324,8 @@ open class ContainerTradeService(
     private fun executePaidSell(playerUuid: UUID, ctx: TradeContext, order: SaleOrder): ContainerTradeResult {
         val (collectedItems, removalResult) = removeAndCollectSimilar(ctx.containerInv, order.stack, order.amount, ItemStackMatch.stockMatcher(order.stack))
         if (removalResult.isNotEmpty()) {
-            for (item in collectedItems) ctx.containerInv.addItem(item)
-            return ContainerTradeResult.Failure("Stock mismatch — container changed")
+            val restored = InventoryTradeDelivery.restoreItems(ctx.containerInv, collectedItems)
+            return inventoryFailure(ctx.player, "Stock mismatch - container changed", restored)
         }
         val paymentFailure = collectSalePayment(playerUuid, ctx, order.cost, collectedItems)
         if (paymentFailure != null) return paymentFailure
@@ -335,17 +337,22 @@ open class ContainerTradeService(
     ): ContainerTradeResult? {
         if (cost <= 0L) return null
         if (!economy.withdraw(playerUuid, cost)) {
-            collectedItems.forEach { ctx.containerInv.addItem(it) }
-            return ContainerTradeResult.Failure("Withdraw failed")
+            val restored = InventoryTradeDelivery.restoreItems(ctx.containerInv, collectedItems)
+            return inventoryFailure(ctx.player, "Withdraw failed", restored)
         }
 
         val guildId = ctx.guildId
         if (!depositToShop(guildId, ctx.ownerUuid, cost, ctx.player.name)) {
-            collectedItems.forEach { ctx.containerInv.addItem(it) }
+            val restored = InventoryTradeDelivery.restoreItems(ctx.containerInv, collectedItems)
             val playerRefunded = economy.deposit(playerUuid, cost)
+            if (!restored) alertItemRollback(ctx.player, "Stock restore after payment failure")
             return ContainerTradeResult.CompensationFailed(
                 error = guildPaymentFailure(guildId, "Owner deposit failed").reason,
-                compensation = if (playerRefunded) "Player refunded" else "Partial compensation — player refund failed"
+                compensation = when {
+                    !restored -> "Stock return incomplete - contact staff"
+                    playerRefunded -> "Player refunded"
+                    else -> "Partial compensation - player refund failed"
+                }
             )
         }
 
@@ -357,10 +364,10 @@ open class ContainerTradeService(
     ): ContainerTradeResult {
         val delivery = InventoryTradeDelivery.deliver(ctx.player.inventory, collectedItems)
         if (delivery.leftoverAmount > 0) {
-            InventoryTradeDelivery.removeDelivered(ctx.player.inventory, delivery.addedPerItem)
-            val rolledBack = rollbackFullTransaction(
-                ctx.guildId, ctx.ownerUuid, playerUuid, ctx.player.name, order.cost, ctx.containerInv, collectedItems,
-            )
+            val itemsRestored = InventoryTradeDelivery.rollback(ctx.player.inventory, ctx.containerInv, delivery)
+            if (!itemsRestored) alertItemRollback(ctx.player, "Stock restore after incomplete delivery")
+            val fundsRestored = reverseSalePayment(ctx.guildId, ctx.ownerUuid, playerUuid, ctx.player.name, order.cost)
+            val rolledBack = itemsRestored && fundsRestored
             return ContainerTradeResult.CompensationFailed(
                 error = "Inventory full",
                 compensation = if (rolledBack) "Trade reversed — check your inventory" else "Trade rollback incomplete — contact staff"
@@ -372,31 +379,39 @@ open class ContainerTradeService(
 
     private data class SaleOrder(val stack: ItemStack, val amount: Int, val cost: Long)
 
-    private fun rollbackContainerAndPlayer(containerInv: Inventory, player: Player, stack: ItemStack): Boolean {
-        val result = transferSimilar(containerInv, player.inventory, stack, stack.amount)
-        if (result !is TransferResult.Success) {
-            log.warning("Rollback failed: items could not be returned to ${player.name}")
-        }
-        return result is TransferResult.Success
+    private fun rollbackBuyItems(ctx: TradeContext, delivery: InventoryTradeDelivery.Result): Boolean {
+        val restored = InventoryTradeDelivery.rollback(ctx.containerInv, ctx.player.inventory, delivery)
+        if (!restored) alertItemRollback(ctx.player, "Stock restore after shop payment failure")
+        return restored
     }
 
-    private fun rollbackFullTransaction(
+    private fun reverseSalePayment(
         guildId: UUID?, ownerUuid: UUID, playerUuid: UUID, playerName: String, cost: Long,
-        containerInv: Inventory, collectedItems: List<ItemStack>,
     ): Boolean {
-        // Restore actual collected container items (REQ-301) — not a template reconstruction.
-        // Partial player items were already removed by the caller.
-        var itemsRestored = true
-        for (item in collectedItems) {
-            if (containerInv.addItem(item).isNotEmpty()) itemsRestored = false
-        }
+        if (cost <= 0L) return true
         val fundsReversed = if (guildId != null) {
             guildProvider?.shopBankWithdraw(guildId.toString(), cost, playerName, true) == true
         } else {
             economy.withdraw(ownerUuid, cost)
         }
         val playerRefunded = economy.deposit(playerUuid, cost)
-        return itemsRestored && fundsReversed && playerRefunded
+        return fundsReversed && playerRefunded
+    }
+
+    private fun alertItemRollback(player: Player, detail: String) {
+        compensationAlerts.alert("container-inventory", detail, player.uniqueId, 0L)
+    }
+
+    private fun inventoryFailure(player: Player, reason: String, restored: Boolean): ContainerTradeResult {
+        if (restored) return ContainerTradeResult.Failure(reason)
+        alertItemRollback(player, reason)
+        return ContainerTradeResult.CompensationFailed(reason, "Item return incomplete - contact staff")
+    }
+
+    private fun incompleteDelivery(player: Player, restored: Boolean): ContainerTradeResult.CompensationFailed {
+        if (!restored) alertItemRollback(player, "Incomplete barter delivery")
+        return ContainerTradeResult.CompensationFailed("Inventory full",
+            if (restored) "Trade reversed" else "Item return incomplete - contact staff")
     }
 
     private fun canAffordShopCost(guildId: UUID?, ownerUuid: UUID, cost: Long): Boolean {
@@ -514,55 +529,34 @@ open class ContainerTradeService(
         return Pair(sellStack, costStack)
     }
 
-    /** Re-adds the portion of [stack] that was actually removed, given [leftover] from removeItem. */
-    private fun restorePartial(inv: Inventory, stack: ItemStack, leftover: Map<Int, ItemStack>) {
-        val taken = stack.amount - leftover.values.sumOf { it.amount }
-        if (taken > 0) inv.addItem(stack.clone().apply { amount = taken })
-    }
-
     private fun executeBarterTransaction(
         shop: Shop, ctx: TradeContext, sellStack: ItemStack, costStack: ItemStack
     ): ContainerTradeResult {
         // Remove cost items from player, check for partial failure
-        val costLeftover = removeSimilar(ctx.player.inventory, costStack, costStack.amount)
+        val (paidItems, costLeftover) = removeAndCollectSimilar(ctx.player.inventory, costStack, costStack.amount)
         if (costLeftover.isNotEmpty()) {
-            restorePartial(ctx.player.inventory, costStack, costLeftover)
-            return ContainerTradeResult.Failure("Cannot afford cost — missing items")
+            val restored = InventoryTradeDelivery.restoreItems(ctx.player.inventory, paidItems)
+            return inventoryFailure(ctx.player, "Cannot afford cost - missing items", restored)
         }
         // Remove sell items from container, check for partial failure
         val (collectedItems, sellLeftover) = removeAndCollectSimilar(ctx.containerInv, sellStack, sellStack.amount, ItemStackMatch.stockMatcher(sellStack))
         if (sellLeftover.isNotEmpty()) {
-            // Return cost items that were already removed
-            ctx.player.inventory.addItem(costStack.clone())
-            // Return any sell items that were partially removed
-            for (item in collectedItems) ctx.containerInv.addItem(item)
-            return ContainerTradeResult.Failure("Out of stock — container has fewer items than listed")
+            val paymentRestored = InventoryTradeDelivery.restoreItems(ctx.player.inventory, paidItems)
+            val itemRestored = InventoryTradeDelivery.restoreItems(ctx.containerInv, collectedItems)
+            return inventoryFailure(ctx.player, "Out of stock - container has fewer items than listed", paymentRestored && itemRestored)
         }
         // Give actual container items to player (REQ-301), not deserialized template
-        var totalLeftoverAmount = 0
-        val addedPerItem = mutableListOf<Pair<ItemStack, Int>>()
-        for (item in collectedItems) {
-            val leftoverAmount = ctx.player.inventory.addItem(item).values.sumOf { it.amount }
-            totalLeftoverAmount += leftoverAmount
-            addedPerItem.add(item to (item.amount - leftoverAmount))
-        }
-        if (totalLeftoverAmount > 0) {
-            // Remove what was actually added using the collected item identities (REQ-301)
-            for ((item, added) in addedPerItem) {
-                if (added > 0) {
-                    ctx.player.inventory.removeItem(item.clone().apply { amount = added })
-                }
-            }
-            // Return all collected items back to container
-            for (item in collectedItems) ctx.containerInv.addItem(item)
-            ctx.player.inventory.addItem(costStack.clone())
-            return ContainerTradeResult.CompensationFailed(error = "Inventory full", compensation = "Trade reversed")
+        val delivery = InventoryTradeDelivery.deliver(ctx.player.inventory, collectedItems)
+        if (delivery.leftoverAmount > 0) {
+            val productRestored = InventoryTradeDelivery.rollback(ctx.player.inventory, ctx.containerInv, delivery)
+            val paymentRestored = InventoryTradeDelivery.restoreItems(ctx.player.inventory, paidItems)
+            return incompleteDelivery(ctx.player, productRestored && paymentRestored)
         }
         // Give cost items to owner's vault (REQ — V016 shop vault contract)
         try {
             shopVault!!.deposit(ctx.ownerUuid, costStack, costStack.amount)
         } catch (e: Exception) {
-            return rollbackBarterAfterVaultFailure(ctx, costStack, collectedItems, e)
+            return rollbackBarterAfterVaultFailure(ctx, delivery, paidItems, costStack.amount, e)
         }
         publishShopTransaction(TransactionEventData(ctx.player, ctx.ownerUuid, sellStack, shop.sellAmount, 0, shop.id, shop.direction, ctx.guildId, shop.stallId))
         return ContainerTradeResult.Success("Traded ${shop.sellAmount}x for ${shop.costAmount}x")
@@ -570,18 +564,19 @@ open class ContainerTradeService(
 
     private fun rollbackBarterAfterVaultFailure(
         ctx: TradeContext,
-        costStack: ItemStack,
-        collectedItems: List<ItemStack>,
+        delivery: InventoryTradeDelivery.Result,
+        paidItems: List<ItemStack>,
+        cost: Int,
         cause: Exception,
     ): ContainerTradeResult {
-        val productReturned = InventoryTradeDelivery.restoreDelivered(ctx.player.inventory, ctx.containerInv, collectedItems)
-        val paymentRestored = ctx.player.inventory.addItem(costStack.clone()).isEmpty()
+        val productReturned = InventoryTradeDelivery.rollback(ctx.player.inventory, ctx.containerInv, delivery)
+        val paymentRestored = InventoryTradeDelivery.restoreItems(ctx.player.inventory, paidItems)
         log.log(java.util.logging.Level.WARNING, "Barter vault deposit failed after inventory mutation", cause)
         if (productReturned && paymentRestored) {
             return ContainerTradeResult.Failure("Barter vault unavailable; trade was rolled back")
         }
         val detail = "vault deposit threw '${cause.message}'; productReturned=$productReturned, paymentRestored=$paymentRestored"
-        compensationAlerts.alert("barter-vault-deposit", detail, ctx.player.uniqueId, costStack.amount.toLong())
+        compensationAlerts.alert("barter-vault-deposit", detail, ctx.player.uniqueId, cost.toLong())
         return ContainerTradeResult.CompensationFailed("Barter vault persistence failed", detail)
     }
 
@@ -672,31 +667,19 @@ open class ContainerTradeService(
     private fun executeSlotTradeTransfer(ctx: SlotTradeContext, shop: Shop, placedCost: ItemStack, amounts: SlotTradeAmounts): ContainerTradeResult {
         val (collectedItems, sellLeftover) = removeAndCollectSimilar(ctx.container.inventory, ctx.sellStack, amounts.sell, ItemStackMatch.stockMatcher(ctx.sellStack))
         if (sellLeftover.isNotEmpty()) {
-            for (item in collectedItems) ctx.container.inventory.addItem(item)
-            return ContainerTradeResult.Failure("Stock mismatch — container changed")
+            val restored = InventoryTradeDelivery.restoreItems(ctx.container.inventory, collectedItems)
+            return inventoryFailure(ctx.player, "Stock mismatch - container changed", restored)
         }
         // Deliver actual container items (REQ-301), not deserialized template
-        var totalLeftoverAmount = 0
-        val addedPerItem = mutableListOf<Pair<ItemStack, Int>>()
-        for (item in collectedItems) {
-            val leftoverAmount = ctx.player.inventory.addItem(item).values.sumOf { it.amount }
-            totalLeftoverAmount += leftoverAmount
-            addedPerItem.add(item to (item.amount - leftoverAmount))
-        }
-        if (totalLeftoverAmount > 0) {
-            // Remove what was actually added using the collected item identities (REQ-301)
-            for ((item, added) in addedPerItem) {
-                if (added > 0) {
-                    ctx.player.inventory.removeItem(item.clone().apply { amount = added })
-                }
-            }
-            for (item in collectedItems) ctx.container.inventory.addItem(item)
-            return ContainerTradeResult.CompensationFailed(error = "Inventory full", compensation = "Trade reversed")
+        val delivery = InventoryTradeDelivery.deliver(ctx.player.inventory, collectedItems)
+        if (delivery.leftoverAmount > 0) {
+            val restored = InventoryTradeDelivery.rollback(ctx.player.inventory, ctx.container.inventory, delivery)
+            return incompleteDelivery(ctx.player, restored)
         }
         try {
             shopVault!!.deposit(ctx.ownerUuid, placedCost.clone().apply { amount = amounts.cost }, amounts.cost)
         } catch (e: Exception) {
-            val productReturned = InventoryTradeDelivery.restoreDelivered(ctx.player.inventory, ctx.container.inventory, collectedItems)
+            val productReturned = InventoryTradeDelivery.rollback(ctx.player.inventory, ctx.container.inventory, delivery)
             log.log(java.util.logging.Level.WARNING, "Placement barter vault deposit failed after inventory mutation", e)
             if (productReturned) {
                 return ContainerTradeResult.Failure("Barter vault unavailable; trade was rolled back")

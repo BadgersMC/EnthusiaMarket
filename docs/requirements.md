@@ -308,6 +308,8 @@ Reference: study of `advanced-region-market` (ARM) plugin. Eight features select
 
 **Ubiquitous.** THE SYSTEM SHALL resolve a player's effective limit by intersecting every limit group whose permission node (`enthusiamarket.limit.<group-name>`) the player holds and taking the best value per dimension.
 
+**State-driven.** WHILE an administrator-configured `limits.market1` group exists THE SYSTEM SHALL recognize an exact effective `arm.member.limit.market1` reward grant when no effective `enthusiamarket.limit.market1` override exists. The alias SHALL NOT create a group, change any configured limits, or match another legacy node or wildcard.
+
 #### REQ-212 — Limit enforcement on stall acquisition
 
 **Unwanted.** IF a player would exceed their effective total or kind-specific limit by acquiring a stall THE SYSTEM SHALL reject the acquisition with a translated lang message.
@@ -501,6 +503,8 @@ return the stall to UNOWNED.
 **Ubiquitous.** THE SYSTEM SHALL preserve all item data components (including modern Paper 1.21+ component types such as `minecraft:ominous`, `minecraft:item_model`, custom data, enchantments, and display properties) through the full serialize → store → deserialize pipeline without loss or alteration.
 
 ### REQ-301 — Trade delivers actual container items
+
+**Unwanted.** IF a container trade inventory operation accepts or removes only part of a stack, including when the inventory resizes the input argument, THEN THE SYSTEM SHALL calculate the delivered and recovered quantities from the original request and reported remainder. Compensation SHALL preserve actual item metadata, restore only undelivered or recovered stock, and report incomplete recovery instead of claiming success.
 
 **Unwanted.** IF a trade delivers items to a player (SELL direction or barter) THEN THE SYSTEM SHALL deliver items cloned from the actual container inventory rather than from the deserialized serialization template.
 
@@ -968,8 +972,20 @@ When the outbound sales destination and its dedicated signing key are configured
 
 WHEN a Helper or player with Market inspection permission requests a chest or barrel inside a registered stall, Market shall show a read-only snapshot even if the stall has blacklisted that player. The coordinates must resolve to a loaded block belonging exclusively to that stall. Market shall record the inspector, stall and block location in the server log after the preview opens. Regular stall entry and container access follow the existing stall policy.
 
-WHEN an active staff member or Helper enables `/stallaccess inspectmode` and right-clicks a chest or barrel inside one registered stall, Market shall open and audit the same read-only snapshot. Click inspection shall be disabled until explicitly enabled and shall clear on logout. Staff click inspection requires an active Staff Mode session. Helper click inspection requires Helper authorization and uses no Staff Mode session.
+WHEN an active staff member or authorized Helper enables `/stallaccess inspectmode` and right-clicks a chest or barrel inside one registered stall, Market shall open and audit the read-only snapshot regardless of the held item. Click inspection shall be disabled until explicitly enabled and shall clear on logout. Helpers shall be able to inspect outside Staff Mode.
+
+WHEN a player with an active Staff Mode session sneak-left-clicks a closed upright door or fence gate at a registered stall, Market shall move the player to a safe space directly across the doorway when ordinary teleport checks allow it. The passage shall leave the door state intact and shall reject stale or overlapping stall boundaries, unloaded destinations, and blocked landing spaces.
 
 ## REQ-435 - Staff Mode entry to blacklisted stalls
 
 WHEN EnthusiaStaff confirms an active Staff Mode session for a player on the Market server, Market shall allow that player to walk or teleport into a stall with a current blacklist entry for them. The exception applies to entry only and expires with the Staff Mode session. Other entry restrictions and stall capabilities follow their existing policies.
+
+## REQ-436 - Owner mob buckets
+
+When an active stall owner empties a mob bucket into that stall's editable interior, Market shall allow the release by default. When a stall manager turns off Owner mob buckets in /stallaccess settings, Market shall block the release before the bucket is emptied. Guild stall releases require the existing guild stock-edit authority. Visitors, allies, and trusted personal stall members gain no bucket release permission.
+
+Market shall preserve ordinary WorldGuard mob restrictions and existing stall entity caps. The WorldGuard exception shall apply only to a Paper BUCKET spawn paired with a permitted player interaction at the same spawn block and tick. When a waterlogged block sends water to an adjacent block, both destinations shall be authorized within the same editable stall before the bucket empties.
+
+## Saved potion-only stock comparison
+
+WHEN an outgoing potion-only listing is saved and reloaded, Market SHALL count and return otherwise matching potion-only boxes even if serialization left an explicit zero-damage component or an item carries an explicitly empty custom-data compound. This equivalence SHALL apply to comparison copies only. Box color, names, potion kinds and effects, delivery form, counts, positive damage and nonempty custom data SHALL still distinguish stock. Incoming payment and mixed-content boxes retain their existing matching rules.

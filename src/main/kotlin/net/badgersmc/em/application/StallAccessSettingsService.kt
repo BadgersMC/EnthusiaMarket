@@ -7,6 +7,8 @@ import net.badgersmc.em.domain.stall.*
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
+internal class StallManagerBlacklistException : IllegalStateException("An authorized stall manager cannot be blacklisted")
+
 /** Server-thread policy decisions; cached persistence/ownership observations are thread-safe. */
 class StallAccessSettingsService(
     private val index: StallAccessIndex,
@@ -51,7 +53,7 @@ class StallAccessSettingsService(
         val previous = current(stall)
         val next = change(previous)
         check(next.stallId == previous.stallId && next.ownershipKey == previous.ownershipKey && next.revision == previous.revision)
-        check(next.blacklist.none { mayManage(stall, it) }) { "An authorized stall manager cannot be blacklisted" }
+        if (next.blacklist.any { mayManage(stall, it) }) throw StallManagerBlacklistException()
         check(next.allies.isEmpty() || stall.owner.type == OwnerType.GUILD) { "Allied access requires a guild stall" }
         next.allies.filter { (ally, grants) -> grants != previous.allies[ally] }.keys.forEach { ally ->
             check(guilds.areAllied(stall.owner.id, ally)) { "Guild is not currently allied" }
@@ -63,6 +65,26 @@ class StallAccessSettingsService(
             index.invalidate(id)
             runCatching { refreshIfUncertain(id) }
             throw failure
+        }
+    }
+
+    /** Decorations require real stall membership. An allied stock grant is not a build grant. */
+    fun mayPlaceStand(stall: Stall, actor: UUID): Boolean {
+        val id = stall.id.value
+        if (stall.state !in ACTIVE_STATES || id in uncertain || index.cached(id) != stall) return false
+        // memberAllows checks index freshness and the moderation lock even for a matching snapshot.
+        return actor !in current(stall).blacklist && memberAllows(stall, actor, StallCapability.STOCK)
+    }
+
+    fun mayReleaseMobBucket(stall: Stall, actor: UUID): Boolean {
+        val id = stall.id.value
+        if (stall.state !in ACTIVE_STATES || id in uncertain || !index.isFresh(id) || gate.isStallLocked(id)) return false
+        val policy = current(stall)
+        if (!policy.allowMobBuckets || actor in policy.blacklist) return false
+        return when (stall.owner.type) {
+            OwnerType.SOLO -> stall.owner.id == actor.toString()
+            OwnerType.GUILD -> guildMemberAllows(stall, actor, StallCapability.STOCK)
+            OwnerType.NONE -> false
         }
     }
 
@@ -97,6 +119,14 @@ class StallAccessSettingsService(
 
     fun hasConfirmedEntryBlacklist(stallId: String, actor: UUID): Boolean =
         stallId !in uncertain && index.isFresh(stallId) && blacklistDenies(stallId, actor)
+
+    /** Only a visitor pickup restriction is eligible for the personal-drop exception. */
+    fun mayReclaimPersonalDrop(stall: Stall, actor: UUID): Boolean {
+        val id = stall.id.value
+        if (stall.state !in ACTIVE_STATES || stall.owner.type == OwnerType.NONE || stall.ownerSince == null) return false
+        if (index.cached(id) != stall || gate.isStallLocked(id)) return false
+        return !current(stall).visitorAllows(StallCapability.ITEM_PICKUP) && allows(id, actor, StallCapability.ENTRY)
+    }
 
     private fun memberAllows(stall: Stall, actor: UUID, capability: StallCapability): Boolean {
         if (!index.isFresh(stall.id.value) || gate.isStallLocked(stall.id.value)) return false

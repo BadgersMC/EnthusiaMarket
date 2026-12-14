@@ -1,6 +1,7 @@
 package net.badgersmc.em.infrastructure.listeners
 
 import net.badgersmc.em.application.ItemStackMatch
+import net.badgersmc.em.application.stockBatchSize
 import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.em.application.ShopSignRenderer
 import net.badgersmc.em.interaction.linesForItem
@@ -27,9 +28,7 @@ import java.util.logging.Logger
  * **Trade path** — [onTransaction] fires after every successful [PostShopTransactionEvent]:
  * recomputes raw stock, stages the DB write for the next timer flush, and updates the sign.
  *
- * **Timer path** — [refreshBatch] is called every tick from [EnthusiaMarket.onEnable].
- * Processes 50 shops per tick with a rotating cursor so a full cycle completes in
- * ~1s at current scale and ~3s at 3000+ shops. Flushes batched stock writes to
+ * **Timer path** — [refreshTick] visits up to 50 shops over four ticks. Flushes batched stock writes to
  * SQLite at cycle end. This catches stock drift from shift-click, hopper, or
  * other-plugin inventory mutations without needing per-event listeners.
  */
@@ -41,7 +40,7 @@ class ContainerStockListener(
     private val accounting: GuildStockAccounting? = null
 ) : org.bukkit.event.Listener {
 
-    /** shopId → last-persisted raw stock (dedup: skip sign update if unchanged). */
+    /** shopId → last observed raw stock, independent of whether the sign was writable. */
     private val lastRawStock: MutableMap<Long, Int> = mutableMapOf()
     private val lastRenderedShop: MutableMap<Long, Shop> = mutableMapOf()
     private val signRenderer = ShopSignRenderer()
@@ -66,13 +65,21 @@ class ContainerStockListener(
         // Defer DB write — flushed in batch on the next timer tick (PERF-5).
         dirtyStock[shop.id] = rawStock
         trackDepletion(shop, trades)
-        loadedSign(shop)?.let { updateSignStock(it, shop, trades) }
+        loadedSign(shop)?.let { updateSignStock(it, shop.copy(stockCount = rawStock), trades) }
     }
 
     // ── Timer path (called from EnthusiaMarket.onEnable every tick) ─────
 
     /** Shops per tick for incremental refresh (scales to 1000+ shops). */
     private var cursor = 0
+    private var phase = 0
+
+    fun refreshTick() {
+        val current = phase
+        phase = (phase + 1) % 4
+        // Small and empty markets must not re-query the repository four times as often.
+        if (current == 0 || cursor != 0) refreshBatch(stockBatchSize(current))
+    }
     /** Cached shop list — refreshed once per full cycle to avoid querying the
      *  DB every tick for the same data. Invalidation is triggered by cursor
      *  wrap (cycle end) so new shops are picked up within one full cycle. */
@@ -83,7 +90,6 @@ class ContainerStockListener(
     /** Recompute stock for a batch of shops and flush on cycle completion. */
     fun refreshBatch(batchSize: Int = 50) {
         // Only re-query the full shop list at cycle start — not every tick.
-        // With 200-300 shops, this cuts DB queries from 20/s to ~0.25/s.
         if (cachedShops.isEmpty() || cursor == 0) {
             cachedShops = shopRepository.all().toList()
         }
@@ -115,21 +121,19 @@ class ContainerStockListener(
     /** Recompute + persist + sign-update for a single shop whose inventory is known to be loaded. */
     private fun refreshOne(shop: Shop, inventory: Inventory) {
         val rawStock = rawStockOf(inventory, shop)
-        if (rawStock == lastRawStock[shop.id] && lastRenderedShop[shop.id] == shop.copy(stockCount = 0)) return
-
-        // Persist stock_count to DB regardless of sign availability —
-        // /shop search reads shop.stockCount (V019). This is the whole
-        // point of the denormalized column: search results must stay
-        // accurate even when the sign chunk happens to be unloaded.
-        accounting?.stock(shop, rawStock, rawStock, null)
-        lastRawStock[shop.id] = rawStock
         val trades = rawStock / shop.sellAmount.coerceAtLeast(1)
-        dirtyStock[shop.id] = rawStock
-        trackDepletion(shop, trades)
+        if (lastRawStock[shop.id] != rawStock) {
+            accounting?.stock(shop, rawStock, rawStock, null)
+            lastRawStock[shop.id] = rawStock
+            dirtyStock[shop.id] = rawStock
+            trackDepletion(shop, trades)
+        }
 
-        // Best-effort sign update — if the sign chunk isn't loaded,
-        // the text will catch up on the next tick when it loads.
-        loadedSign(shop)?.let { updateSignStock(it, shop, trades) }
+        // A successful count does not guarantee the sign chunk or write was available.
+        val snapshot = shop.copy(stockCount = rawStock)
+        if (lastRenderedShop[shop.id] != snapshot) {
+            loadedSign(shop)?.let { updateSignStock(it, snapshot, trades) }
+        }
     }
 
     /** Flush all batched [dirtyStock] writes to SQLite in a single batch (PERF-5).
@@ -204,16 +208,13 @@ class ContainerStockListener(
             val costItem = ItemStackSerializer.deserialize(shop.costItem)
             "${shop.costAmount} ${costItem?.type?.name?.lowercase() ?: "item"}"
         } else shop.costAmount.toString()
-        signRenderer.linesForItem(shop.direction, item, shop.sellAmount, cost, fallback = "item")
+        val header = if (shop.direction == SignDirection.SELL) {
+            lang.msg(if (trades == 0) "sign_header.sell_out" else "sign_header.sell")
+        } else null
+        signRenderer.linesForItem(shop.direction, item, shop.sellAmount, cost, fallback = "item", headerOverride = header)
             .take(3).forEachIndexed { index, line -> state.line(index, line) }
         state.line(3, lang.msg("container_sign.stock_line", "trades" to trades))
-        // Red header when SELL shop is out of stock
-        if (shop.direction == SignDirection.SELL) {
-            val headerKey = if (trades == 0) "sign_header.sell_out" else "sign_header.sell"
-            state.line(0, lang.msg(headerKey))
-        }
-        state.update(false)
-        lastRenderedShop[shop.id] = shop.copy(stockCount = 0)
+        if (state.update(false)) lastRenderedShop[shop.id] = shop
     }
 
     private fun trackDepletion(shop: Shop, trades: Int) {

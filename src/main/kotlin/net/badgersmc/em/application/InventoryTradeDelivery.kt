@@ -5,39 +5,57 @@ import org.bukkit.inventory.ItemStack
 
 /** Preserve actual collected stacks and the exact amounts delivered for compensation. */
 internal object InventoryTradeDelivery {
-    data class Result(val leftoverAmount: Int, val addedPerItem: List<Pair<ItemStack, Int>>)
+    data class Line(val item: ItemStack, val requested: Int, val delivered: Int) {
+        val undelivered: Int get() = requested - delivered
+    }
+
+    data class Result(val lines: List<Line>) {
+        val leftoverAmount: Int get() = lines.sumOf { it.undelivered }
+    }
 
     fun deliver(inventory: Inventory, collectedItems: List<ItemStack>): Result {
-        var leftoverAmount = 0
-        val addedPerItem = mutableListOf<Pair<ItemStack, Int>>()
-        for (item in collectedItems) {
-            val leftover = inventory.addItem(item).values.sumOf { it.amount }
-            leftoverAmount += leftover
-            addedPerItem.add(item to (item.amount - leftover))
-        }
-        return Result(leftoverAmount, addedPerItem)
+        return Result(collectedItems.map { item ->
+            val snapshot = item.clone()
+            val requested = snapshot.amount
+            // Bukkit can mutate the argument even when returning the correct leftovers.
+            val leftover = inventory.addItem(snapshot.clone()).values.sumOf { it.amount }
+            Line(snapshot, requested, requested - leftover.coerceIn(0, requested))
+        })
     }
 
-    fun removeDelivered(inventory: Inventory, addedPerItem: List<Pair<ItemStack, Int>>) {
-        for ((item, added) in addedPerItem) {
-            if (added > 0) inventory.removeItem(item.clone().apply { amount = added })
-        }
-    }
-
-    /** Return only stock that we were able to reclaim from the buyer. */
-    fun restoreDelivered(source: Inventory, destination: Inventory, collectedItems: List<ItemStack>): Boolean {
+    /** Each stack is attempted, even if another stack could not be restored. */
+    fun restoreItems(inventory: Inventory, items: List<ItemStack>): Boolean {
         var restored = true
-        for (item in collectedItems) {
-            val leftover = source.removeItem(item.clone()).values.sumOf { it.amount }
-            val reclaimed = item.amount - leftover
-            if (leftover > 0) restored = false
-            if (reclaimed <= 0) continue
-            val overflow = destination.addItem(item.clone().apply { amount = reclaimed })
-            if (overflow.isNotEmpty()) {
-                restored = false
-                source.addItem(*overflow.values.toTypedArray())
-            }
+        for (item in items) {
+            if (inventory.addItem(item.clone()).isNotEmpty()) restored = false
         }
         return restored
     }
+
+    /** Restock undelivered items, plus only the actual quantity reclaimed from the recipient. */
+    fun rollback(recipient: Inventory, origin: Inventory, delivery: Result): Boolean {
+        var restored = true
+        for (line in delivery.lines) {
+            if (line.undelivered > 0 && origin.addItem(line.item.withAmount(line.undelivered)).isNotEmpty()) restored = false
+            if (line.delivered > 0 && !restoreDelivered(recipient, origin, line)) restored = false
+        }
+        return restored
+    }
+
+    private fun restoreDelivered(recipient: Inventory, origin: Inventory, line: Line): Boolean {
+        val notReclaimed = recipient.removeItem(line.item.withAmount(line.delivered)).values.sumOf { it.amount }
+        val reclaimed = line.delivered - notReclaimed.coerceIn(0, line.delivered)
+        if (reclaimed <= 0) return false
+        val overflow = origin.addItem(line.item.withAmount(reclaimed))
+        if (overflow.isNotEmpty()) {
+            // These items were reclaimed; put the rejected portion back in the old holder
+            // rather than granting a second copy or silently overwriting unrelated slots.
+            for (item in overflow.values) {
+                recipient.addItem(item.clone())
+            }
+        }
+        return notReclaimed == 0 && overflow.isEmpty()
+    }
+
+    private fun ItemStack.withAmount(count: Int): ItemStack = clone().apply { amount = count }
 }

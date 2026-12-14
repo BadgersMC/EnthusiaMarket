@@ -716,6 +716,8 @@ rent_warning:
   guild_funds: "<#FFCF1F>The guild bank needs <amount> currency to renew; its current funds are insufficient.</#FFCF1F>"
   renew: "<#FFF6E0>Renew manually by right-clicking your stall purchase sign. Rent is not automatically charged.</#FFF6E0>"
 finder_trail:
+  click_staff: "<#FFF6E0>Shift-click for private shop guidance.</#FFF6E0>"
+  click_player: "<#FFF6E0>Click for private shop guidance.</#FFF6E0>"
   click: "<#FFF6E0>Click for private shop guidance. Staff: shift-click.</#FFF6E0>"
   started: "<#FFCF1F>Follow your private shop guide for up to <seconds> seconds. This points toward the shop; use safe paths around obstacles. Cancel with /shop trail stop.</#FFCF1F>"
   stopped: "<#FFF6E0>Market guide stopped.</#FFF6E0>"
@@ -774,6 +776,8 @@ stall_access:
   potions:
     incoming: 'Incoming splash/lingering potions: {state}'
     name: Incoming splash/lingering potions
+  mob_buckets:
+    name: Owner mob buckets
   blacklist:
     none: No blocked players
     add: Add a blocked player (click for command)
@@ -794,7 +798,7 @@ stall_access:
   guide:
     flags:
       name: Visitor access
-      lore: Choose what visitors may do in this stall. Owners and trusted members always have full access.
+      lore: Choose visitor permissions and whether eligible stall owners can release bucketed mobs.
     ally:
       lore: Choose what members of this allied guild may do in your stall.
     allies:
@@ -804,6 +808,7 @@ stall_access:
   allies:
     none: No allied guilds yet
   error:
+    manager_blacklist: You cannot blacklist a player who can manage this stall.
     setting_failed: We could not confirm this setting. Reopen the menu to check its
       current state; contact staff if this continues.
   title: 'Stall {stall}: {section}'

@@ -55,13 +55,19 @@ internal object SearchCategoryMaterials {
         SearchCategory.POTIONS to { it.name in POTION_ITEMS },
         SearchCategory.BREWING to { it.name in POTION_ITEMS || it.name in BREWING_ITEMS },
         SearchCategory.ENCHANTING to { it.name in ENCHANTING_ITEMS },
+        SearchCategory.DISCS to { MusicDiscTitle.isDisc(it.name) },
         SearchCategory.STORAGE to { equipment(it.name, STORAGE_SUFFIXES, STORAGE_ITEMS) },
         SearchCategory.SHULKER to { it.name == "SHULKER_BOX" || it.name.endsWith("_SHULKER_BOX") },
         SearchCategory.TRANSPORT to { equipment(it.name, TRANSPORT_SUFFIXES, TRANSPORT_ITEMS) },
         SearchCategory.LIGHTING to { equipment(it.name, LIGHT_SUFFIXES, LIGHT_ITEMS) },
         SearchCategory.WORKSTATIONS to { it.name in WORKSTATION_ITEMS },
         SearchCategory.DROPS to { it.name in DROP_ITEMS },
+        SearchCategory.WOOL to { it.name.endsWith("_WOOL") && it.name.removeSuffix("_WOOL") in DYE_COLORS },
+        SearchCategory.DYES to { it.name.endsWith("_DYE") && it.name.removeSuffix("_DYE") in DYE_COLORS },
     )
+
+    private val DYE_COLORS = setOf("WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK",
+        "GRAY", "LIGHT_GRAY", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK")
 
     private val TOOL_SUFFIXES = setOf("_PICKAXE", "_AXE", "_SHOVEL", "_HOE", "_SWORD")
     private val TOOL_ITEMS = setOf("SHEARS", "FISHING_ROD", "FLINT_AND_STEEL", "BRUSH", "SPYGLASS", "COMPASS", "RECOVERY_COMPASS", "CLOCK")

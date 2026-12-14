@@ -18,6 +18,7 @@ internal object StallAccessLayout {
         data class Capability(val capability: StallCapability) : Toggle
         /** Incoming splash/lingering potions (visitor page only). */
         data object IncomingPotions : Toggle
+        data object MobBuckets : Toggle
     }
 
     /** A toggle placed at (x, y); its state indicator goes at (x, y + 1). */
@@ -60,7 +61,7 @@ internal object StallAccessLayout {
         Placed(cap(StallCapability.LECTERN), 2, 3),
     )
 
-    val visitor: List<Placed> = TOP + Placed(Toggle.IncomingPotions, 5, 3)
+    val visitor: List<Placed> = TOP + listOf(Placed(Toggle.IncomingPotions, 5, 3), Placed(Toggle.MobBuckets, 6, 3))
 
     val ally: List<Placed> = TOP + listOf(
         Placed(cap(StallCapability.CHESTS), 3, 3),

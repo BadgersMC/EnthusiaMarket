@@ -36,10 +36,11 @@ class SearchResultsMenu(
     private val includeOutOfStock: Boolean = false,
     private val sort: Sort = Sort.PRICE_LOW,
     private val mode: SearchMode = SearchMode.ANY,
+    private val back: ((Player) -> Unit)? = null,
     private val navigate: ((Player, Shop) -> Unit)? = null,
 ) : Menu {
 
-    data class Result(val shop: Shop, val matchedMaterial: Material, val nested: Boolean)
+    data class Result(val shop: Shop, val matchedMaterial: Material, val nested: Boolean, val track: String? = null)
 
     enum class Sort { PRICE_LOW, PRICE_HIGH, STOCK_HIGH }
 
@@ -96,7 +97,7 @@ class SearchResultsMenu(
             val stall = stallNames[StallId(shop.stallId)] ?: shop.stallId
             val trades = ShopDisplay.tradesAvailable(shop)
             val buying = !shop.adminShop && shop.direction == SignDirection.BUY
-            meta.displayName(lang.msg(resultStatusKey(buying, trades), "item" to pretty(result.matchedMaterial)))
+            meta.displayName(lang.msg(resultStatusKey(buying, trades), "item" to (result.track ?: pretty(result.matchedMaterial))))
             val lore = mutableListOf(
                 lang.msg("gui.shop.search.location_heading"),
                 lang.msg("gui.shop.search.coordinates", "x" to shop.signX, "y" to shop.signY, "z" to shop.signZ),
@@ -107,9 +108,13 @@ class SearchResultsMenu(
                 availabilityLore(buying, trades),
                 lang.msg("gui.shop.search.direction", "direction" to ShopDisplay.directionLabel(shop.direction)),
             )
-            if (result.nested) lore += lang.msg("gui.shop.search.contains", "item" to pretty(result.matchedMaterial))
+            if (result.nested) lore += lang.msg("gui.shop.search.contains", "item" to (result.track ?: pretty(result.matchedMaterial)))
             lore += Component.empty()
-            if (navigate != null) lore += lang.msg("finder_trail.click")
+            if (navigate != null) lore += lang.msg(if (player.hasPermission(ADMIN_PERMISSION)) {
+                "finder_trail.click_staff"
+            } else {
+                "finder_trail.click_player"
+            })
             lore += lang.msg(if (player.hasPermission(ADMIN_PERMISSION)) {
                 "gui.shop.search.click_teleport"
             } else {
@@ -202,7 +207,12 @@ class SearchResultsMenu(
     private fun addControlFillers(pane: StaticPane) {
         val filler = GuiItem(ItemStack(Material.GRAY_STAINED_GLASS_PANE)) { it.isCancelled = true }
         listOf(0, 2, 6, 8).forEach { pane.addItem(filler, it, 0) }
-        listOf(0, 1, 3, 5, 7, 8).forEach { pane.addItem(filler, it, ROWS - 1) }
+        if (back == null) pane.addItem(filler, 0, ROWS - 1)
+        else pane.addItem(GuiItem(named(Material.BOOK, Component.text("Market Directory", net.badgersmc.em.interaction.MarketText.gold))) {
+            it.isCancelled = true
+            back.invoke(it.whoClicked as Player)
+        }, 0, ROWS - 1)
+        listOf(1, 3, 5, 7, 8).forEach { pane.addItem(filler, it, ROWS - 1) }
     }
 
     private fun copy(
@@ -210,7 +220,7 @@ class SearchResultsMenu(
         includeOutOfStock: Boolean = this.includeOutOfStock,
         sort: Sort = this.sort,
         mode: SearchMode = this.mode,
-    ) = SearchResultsMenu(results, query, lang, stallRepository, ticker, page, includeOutOfStock, sort, mode, navigate)
+    ) = SearchResultsMenu(results, query, lang, stallRepository, ticker, page, includeOutOfStock, sort, mode, back, navigate)
 
     private fun tickerIcon(shops: List<Shop>): ItemStack {
         val lore = mutableListOf<Component>()

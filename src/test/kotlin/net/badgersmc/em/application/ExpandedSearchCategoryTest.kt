@@ -101,5 +101,30 @@ class ExpandedSearchCategoryTest {
         assertNull(find(Material.IRON_INGOT, "ore_blocks"))
     }
 
+    @Test fun `wool and dyes are separate searchable categories for every color`() {
+        val palette = listOf("WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY",
+            "LIGHT_GRAY", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK")
+        palette.forEach { color ->
+            val wool = Material.valueOf("${color}_WOOL")
+            val dye = Material.valueOf("${color}_DYE")
+            listOf("Wool", "category:wool").forEach { assertEquals(wool, find(wool,it)?.material, it) }
+            listOf("Dyes", "category:dyes", "category:dye").forEach { assertEquals(dye, find(dye,it)?.material, it) }
+            assertNull(find(wool,"category:dyes"))
+            assertNull(find(dye,"category:wool"))
+            assertNotNull(find(wool,"category:building"))
+        }
+        assertNull(find(Material.WHITE_CARPET,"category:wool"))
+        assertNull(find(Material.WHITE_BANNER,"category:wool"))
+        assertNull(find(Material.INK_SAC,"category:dyes"))
+        assertNull(find(Material.LAPIS_LAZULI,"category:dyes"))
+        assertNull(find(Material.BONE_MEAL,"category:dyes"))
+        assertEquals(listOf("Wool"), MaterialSuggestions.matching(emptyList(),"woOl"))
+        assertEquals(listOf("Dyes"), MaterialSuggestions.matching(emptyList(),"dy"))
+        assertEquals(listOf("category:Dyes"), MaterialSuggestions.matching(emptyList(),"category:dy"))
+        assertEquals(listOf("category:Wool"), MaterialSuggestions.matching(emptyList(),"category:wool"))
+        assertNull(service.tickerMaterial("Wool"))
+        assertNull(service.tickerMaterial("Dyes"))
+    }
+
     private fun find(material: Material, query: String) = service.findMatch(true, ItemStack(material), query)
 }

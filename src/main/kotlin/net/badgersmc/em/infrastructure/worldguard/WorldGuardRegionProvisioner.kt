@@ -47,6 +47,7 @@ class WorldGuardRegionProvisioner(
         applyFlags(region, priority)
         applyStallInteractionDefaults(region, floor = false)
         restoreAccessFlags(world, regionId, region)
+        syncMobBucketRegions(world, regionId)
         try {
             regionManager.save()
         } catch (e: com.sk89q.worldguard.protection.managers.storage.StorageException) {
@@ -75,6 +76,7 @@ class WorldGuardRegionProvisioner(
             applyStallInteractionDefaults(region, floor = false)
             restoreAccessFlags(world, region.id, region)
         }
+        syncMobBucketRegions(world, rootRegionId)
         return try {
             regionManager.save()
             true
@@ -82,6 +84,11 @@ class WorldGuardRegionProvisioner(
             log.warning("RegionProvisioner: group save failed for $rootRegionId: ${e.message}")
             false
         }
+    }
+
+    private fun syncMobBucketRegions(world: String, regionId: String) {
+        val stall = accessIndex?.cached(world, StallRegionComponentId.root(regionId)) ?: return
+        accessProjection?.syncMobBucketRegions?.invoke(stall)
     }
 
     private fun restoreAccessFlags(world: String, regionId: String, region: ProtectedRegion) {

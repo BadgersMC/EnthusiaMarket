@@ -84,6 +84,8 @@ enthusiamarket.limit.premium  → total: 10 stalls
 
 Players with no limit group get `defaultStallLimit` (config, default -1 = unlimited).
 
+The old Market Access reward's `arm.member.limit.market1` permission is accepted only when `limits.market1` is already configured. This fallback requires the exact effective legacy grant, not a wildcard alone. An explicit `enthusiamarket.limit.market1` denial blocks the fallback. The alias does not define a cap, bypass any other requirement, or change existing permission assignments.
+
 ## PlaceholderAPI
 
 | Placeholder | Description |

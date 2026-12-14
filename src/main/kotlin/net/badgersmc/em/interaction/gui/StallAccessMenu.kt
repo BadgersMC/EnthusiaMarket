@@ -80,6 +80,10 @@ class StallAccessMenu(
                     settings.allowIncomingPotions) {
                     mutate(player, id, "flags") { it.copy(allowIncomingPotions = !it.allowIncomingPotions) }
                 }
+                Toggle.MobBuckets -> addToggle(pane, placed, Material.AXOLOTL_BUCKET, labels.text("mob_buckets.name"),
+                    settings.allowMobBuckets) {
+                    mutate(player, id, "flags") { it.copy(allowMobBuckets = !it.allowMobBuckets) }
+                }
             }
         }
     }

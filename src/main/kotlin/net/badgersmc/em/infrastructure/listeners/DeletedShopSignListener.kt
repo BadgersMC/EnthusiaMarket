@@ -48,9 +48,14 @@ class DeletedShopSignListener(private val shops: ShopRepository) : Listener {
     private fun clearListingText(sign: Sign, shop: Shop) {
         val side = sign.getSide(Side.FRONT)
         val header = PlainTextComponentSerializer.plainText().serialize(side.line(0))
-        if (header != "[${shop.direction.name}]") return
+        val direction = "[${shop.direction.name}]"
+        if (!header.startsWith(direction) || !LISTING_DETAILS.matches(header.substring(direction.length))) return
         for (line in 0..3) side.line(line, Text.empty())
         sign.update(false, false)
+    }
+
+    private companion object {
+        val LISTING_DETAILS = Regex("(?: Long)?(?: [1-9][0-9]{0,9}x)?")
     }
 
     private fun clearAfterLoad(world: World, shop: Shop) {

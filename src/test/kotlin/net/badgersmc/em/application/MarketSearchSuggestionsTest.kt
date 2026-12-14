@@ -32,6 +32,19 @@ class MarketSearchSuggestionsTest {
         assertEquals(emptyList(), suggestions.matching("sharpness 6"))
     }
 
+    @Test fun `suggests searchable potion names and track titles`() {
+        val named = MarketSearchSuggestions(
+            listOf("MUSIC_DISC_PIGSTEP", "MUSIC_DISC_CREATOR_MUSIC_BOX"),
+            emptyList(),
+            listOf("strength", "strong_strength", "long_swiftness"),
+        )
+        assertEquals(listOf("Strength", "Strength II"), named.matching("str"))
+        assertEquals(listOf("potion:Speed Long"), named.matching("potion:spee"))
+        assertEquals(listOf("Pigstep"), named.matching("pig"))
+        assertEquals(listOf("disc:Creator (Box)"), named.matching("disc:cre"))
+        assertNotNull(MarketSearchQuery.parse(named.matching("disc:cre").single()))
+    }
+
     @Test fun `respects book-only and namespaced query syntax`() {
         assertEquals(listOf("enchant:Sharpness"), suggestions.matching("EnChAnT:sha"))
         assertEquals(listOf("enchant:Sharpness V"), suggestions.matching("enchant:sharpness v"))
