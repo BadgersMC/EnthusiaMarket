@@ -22,7 +22,7 @@ class MarketSearchSuggestions(
 
     private val discTitles = materials.mapNotNull { material ->
         MusicDiscTitle.signLabel(material)?.let { it.name + it.suffix }
-    }.sorted()
+    }.plus(MusicDiscTitle.rewardTitles).distinct().sorted()
 
     fun matching(typed: String): List<String> {
         val materialsAndCategories = MaterialSuggestions.matching(materials, typed)

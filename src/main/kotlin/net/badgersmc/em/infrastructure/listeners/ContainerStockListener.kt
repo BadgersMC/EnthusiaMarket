@@ -40,7 +40,7 @@ class ContainerStockListener(
     private val accounting: GuildStockAccounting? = null
 ) : org.bukkit.event.Listener {
 
-    /** shopId → last-persisted raw stock (dedup: skip sign update if unchanged). */
+    /** shopId → last observed raw stock, independent of whether the sign was writable. */
     private val lastRawStock: MutableMap<Long, Int> = mutableMapOf()
     private val lastRenderedShop: MutableMap<Long, Shop> = mutableMapOf()
     private val signRenderer = ShopSignRenderer()
@@ -65,7 +65,7 @@ class ContainerStockListener(
         // Defer DB write — flushed in batch on the next timer tick (PERF-5).
         dirtyStock[shop.id] = rawStock
         trackDepletion(shop, trades)
-        loadedSign(shop)?.let { updateSignStock(it, shop, trades) }
+        loadedSign(shop)?.let { updateSignStock(it, shop.copy(stockCount = rawStock), trades) }
     }
 
     // ── Timer path (called from EnthusiaMarket.onEnable every tick) ─────
@@ -121,21 +121,19 @@ class ContainerStockListener(
     /** Recompute + persist + sign-update for a single shop whose inventory is known to be loaded. */
     private fun refreshOne(shop: Shop, inventory: Inventory) {
         val rawStock = rawStockOf(inventory, shop)
-        if (rawStock == lastRawStock[shop.id] && lastRenderedShop[shop.id] == shop.copy(stockCount = 0)) return
-
-        // Persist stock_count to DB regardless of sign availability —
-        // /shop search reads shop.stockCount (V019). This is the whole
-        // point of the denormalized column: search results must stay
-        // accurate even when the sign chunk happens to be unloaded.
-        accounting?.stock(shop, rawStock, rawStock, null)
-        lastRawStock[shop.id] = rawStock
         val trades = rawStock / shop.sellAmount.coerceAtLeast(1)
-        dirtyStock[shop.id] = rawStock
-        trackDepletion(shop, trades)
+        if (lastRawStock[shop.id] != rawStock) {
+            accounting?.stock(shop, rawStock, rawStock, null)
+            lastRawStock[shop.id] = rawStock
+            dirtyStock[shop.id] = rawStock
+            trackDepletion(shop, trades)
+        }
 
-        // Best-effort sign update — if the sign chunk isn't loaded,
-        // the text will catch up on the next tick when it loads.
-        loadedSign(shop)?.let { updateSignStock(it, shop, trades) }
+        // A successful count does not guarantee the sign chunk or write was available.
+        val snapshot = shop.copy(stockCount = rawStock)
+        if (lastRenderedShop[shop.id] != snapshot) {
+            loadedSign(shop)?.let { updateSignStock(it, snapshot, trades) }
+        }
     }
 
     /** Flush all batched [dirtyStock] writes to SQLite in a single batch (PERF-5).
@@ -216,8 +214,7 @@ class ContainerStockListener(
         signRenderer.linesForItem(shop.direction, item, shop.sellAmount, cost, fallback = "item", headerOverride = header)
             .take(3).forEachIndexed { index, line -> state.line(index, line) }
         state.line(3, lang.msg("container_sign.stock_line", "trades" to trades))
-        state.update(false)
-        lastRenderedShop[shop.id] = shop.copy(stockCount = 0)
+        if (state.update(false)) lastRenderedShop[shop.id] = shop
     }
 
     private fun trackDepletion(shop: Shop, trades: Int) {

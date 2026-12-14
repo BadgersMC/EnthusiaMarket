@@ -1,5 +1,6 @@
 package net.badgersmc.em.application
 
+import io.papermc.paper.datacomponent.DataComponentTypes.ITEM_MODEL
 import io.papermc.paper.datacomponent.DataComponentTypes.JUKEBOX_PLAYABLE
 import org.bukkit.inventory.ItemStack
 import java.util.Locale
@@ -9,12 +10,21 @@ internal object MusicDiscTitle {
     private val titleSeparators = Regex("""[\s_()–—-]+""")
     private val keyPattern = Regex("[A-Z0-9]+(?:_[A-Z0-9]+)*")
 
-    // Resource-pack records share vanilla materials. Trust the playable song, never an anvil name.
+    private val rewardModels = mapOf(
+        "enthusia:silent_snow_disc" to "Silent Snow",
+        "enthusia:watcher_disc" to "Forgotten Melody",
+    )
+    val rewardTitles get() = rewardModels.values
+
+    // Older listings may retain only the reward model and the inherited vanilla song.
     fun customTitle(item: ItemStack): String? {
         if (!isDisc(item.type.name)) return null
-        val key = item.getData(JUKEBOX_PLAYABLE)?.jukeboxSong()?.key ?: return null
-        if (key.namespace != "enthusia") return null
-        return key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+        val key = item.getData(JUKEBOX_PLAYABLE)?.jukeboxSong()?.key
+        if (key?.namespace == "enthusia") {
+            return key.key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+        }
+        if (item.type.name != "MUSIC_DISC_11" || (key != null && key.asString() != "minecraft:11")) return null
+        return item.getData(ITEM_MODEL)?.asString()?.let(rewardModels::get)
     }
 
     fun materialName(term: String): String? {

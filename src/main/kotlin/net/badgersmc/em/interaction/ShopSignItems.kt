@@ -32,7 +32,11 @@ internal fun ShopSignRenderer.linesForItem(
     val displayName = meta?.displayName()
     val potionLabel = (meta as? PotionMeta)?.takeIf { displayName == null }?.let(::potionSignLabel)
     val material = item?.type?.name
-    val compactLabel = label ?: potionLabel ?: material?.let(MusicDiscTitle::signLabel)
+    val compactLabel = label ?: potionLabel
+        ?: item?.let(MusicDiscTitle::customTitle)?.let {
+            ShopSignRenderer.CompactItemLabel(it, "", moveQuantityToFit = true)
+        }
+        ?: material?.let(MusicDiscTitle::signLabel)
     return lines(direction, material?.lowercase() ?: fallback, amount, cost, displayName, compactLabel, headerOverride)
 }
 

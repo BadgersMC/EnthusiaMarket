@@ -33,7 +33,39 @@ class LoosePotionStockTest {
         }
     }
 
+    @Test fun stallNineSpeedBarrel() {
+        val marker = org.bukkit.NamespacedKey("lumaguilds", "progression_brewed_unclaimed")
+        val awarded = org.bukkit.NamespacedKey("lumaguilds", "progression_brewing_xp_awarded")
+        val byte = org.bukkit.persistence.PersistentDataType.BYTE
+        val plain = ItemStack(Material.SPLASH_POTION)
+        plain.editMeta(org.bukkit.inventory.meta.PotionMeta::class.java) {
+            it.basePotionType = org.bukkit.potion.PotionType.STRONG_SWIFTNESS
+        }
+        val tagged = plain.clone().apply { editMeta { it.persistentDataContainer.set(marker, byte, 1) } }
+        val barrel = org.bukkit.Bukkit.createInventory(null, 27)
+        val bottles = Array(27) { if (it == 26) plain.clone() else tagged.clone() }
+        bottles.forEachIndexed { slot, bottle -> barrel.setItem(slot, bottle) }
+        assertEquals(27, ItemStackMatch.countStock(barrel, plain))
+        assertEquals(27, ItemStackMatch.countStock(barrel, tagged))
+        assertEquals(26, bottles.count { it.itemMeta!!.persistentDataContainer.has(marker) })
+        assertFalse(plain.isSimilar(tagged))
+        val matches = ItemStackMatch.stockMatcher(plain)
+        val (collected, missing) = removeAndCollectSimilar(barrel, plain, 27, matches)
+        assertTrue(missing.isEmpty())
+        assertEquals(27, collected.sumOf { it.amount })
+        assertEquals(26, collected.count { it.itemMeta!!.persistentDataContainer.has(marker) })
+        assertEquals(0, ItemStackMatch.countStock(barrel, plain))
+        assertTrue(matches(plain.clone().apply { editMeta { it.persistentDataContainer.set(awarded, byte, 1) } }))
+        assertFalse(matches(tagged.clone().apply {
+            editMeta { it.persistentDataContainer.set(org.bukkit.NamespacedKey("other", "unique"), byte, 1) }
+        }))
+        assertFalse(matches(tagged.clone().apply {
+            editMeta(org.bukkit.inventory.meta.PotionMeta::class.java) { it.basePotionType = org.bukkit.potion.PotionType.LONG_SWIFTNESS }
+        }))
+    }
+
     private fun stack(material: Material, copy: ItemStack): ItemStack {
+        every { copy.itemMeta } returns null
         every { copy.dataTypes } returns emptySet()
         every { copy.getData(DAMAGE) } returns 0
         every { copy.getData(POTION_CONTENTS) } returns null

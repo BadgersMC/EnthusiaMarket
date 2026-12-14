@@ -34,6 +34,26 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ContainerStockListenerTest {
+    @Test fun speedBarrelRetriesMissedSignUpdate() {
+        val potion = ItemStack(Material.SPLASH_POTION)
+        potion.editMeta(PotionMeta::class.java) { it.basePotionType = PotionType.STRONG_SWIFTNESS }
+        val repo = mockk<ShopRepository>(relaxed = true)
+        val listing = shop().copy(sellItem = ItemStackSerializer.serialize(potion.clone()))
+        every { repo.all() } returns listOf(listing)
+        val contents = arrayOfNulls<ItemStack>(27)
+        contents[0] = potion
+        val sign = mockWorld(contents)
+        every { sign.update(false) } returnsMany listOf(true, false, true)
+        val listener = ContainerStockListener(repo, mockk<LangService>(relaxed = true))
+        listener.refreshBatch()
+        for (i in 1..26) contents[i] = potion.clone()
+        listener.refreshBatch()
+        verify { repo.updateStockBatch(mapOf(1L to 27)) }
+        listener.refreshBatch()
+        listener.refreshBatch()
+        verify(exactly = 3) { sign.update(false) }
+    }
+
     @Test fun smallMarketsWaitForNextWindowBeforeQueryingAgain() {
         val repo = mockk<ShopRepository>(relaxed = true)
         every { repo.all() } returns listOf(shop())
@@ -189,6 +209,7 @@ class ContainerStockListenerTest {
     /** Creates a sign block at (100,64,200) on [world] and returns the sign mock. */
     private fun mockSignAt(world: World): Sign {
         val sign = mockk<Sign>(relaxed = true)
+        every { sign.update(false) } returns true
         val signBlock = mockk<Block>(relaxed = true)
         // Deliberately NO `block.state` stub — a regression to the snapshot path
         // would resolve to a relaxed BlockState mock (not a Sign) and fail the
