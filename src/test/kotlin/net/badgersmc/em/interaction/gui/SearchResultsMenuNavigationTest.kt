@@ -101,6 +101,29 @@ class SearchResultsMenuNavigationTest {
         assertTrue(player.nextMessage()!!.contains("shop.cmd.search.out_of_stock"))
     }
 
+    @Test fun directoryOpensEveryCategoryAndSeparatesBuyOrders() {
+        val selections = mutableListOf<Pair<String?, String>>()
+        MarketDirectoryMenu { category, mode -> selections.add(category?.name to mode.name) }.open(player)
+        assertEquals(54, player.openInventory.topInventory.size)
+        for (row in 1..4) for (col in 1..7) click(row * 9 + col)
+        assertEquals(net.badgersmc.em.application.SearchCategory.entries.map { it.name }.toSet(),
+            selections.map { it.first }.toSet())
+        assertEquals("DISCS" to "SELL", selections.last())
+        listOf(2, 4, 6).forEach(::click)
+        assertEquals(listOf(null to "SELL", null to "ANY", null to "BUY"), selections.takeLast(3))
+        val directory = player.openInventory
+        click(49)
+        assertNotSame(directory, player.openInventory)
+    }
+
+    @Test fun directoryReturnSurvivesSort() {
+        var returned = false
+        SearchResultsMenu(listOf(result(1, SignDirection.SELL)), "all", lang, stalls,
+            back = { returned = true }).open(player)
+        click(1)
+        click(45)
+        assertTrue(returned)
+    }
     private fun click(slot: Int) {
         assertTrue(player.simulateInventoryClick(slot).isCancelled)
     }
