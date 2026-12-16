@@ -66,10 +66,13 @@ data class Shop(
     val searchEnabled: Boolean = true,
     /** Denormalized raw container stock (sum of matching item amounts). 0 until first container edit or trade. */
     val stockCount: Int = 0,
+    /** Maximum matching items held by a BUY shop. Zero leaves purchases uncapped. */
+    val buyLimit: Int = 0,
 ) {
     init {
         require(sellAmount > 0) { "sellAmount must be positive, was $sellAmount" }
         require(costAmount > 0) { "costAmount must be positive, was $costAmount" }
+        require(buyLimit >= 0)
         require(stockCount >= 0) { "stockCount must be non-negative, was $stockCount" }
         require(stallId.isNotBlank()) { "stallId must not be blank" }
     }

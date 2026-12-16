@@ -1,5 +1,6 @@
 package net.badgersmc.em.application
 
+import net.badgersmc.em.domain.shop.Shop
 import org.bukkit.Tag
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
@@ -37,6 +38,12 @@ object ItemStackMatch {
         inventory.storageContents.filterNotNull()
             .filter { bytesMatch(it, templateBytes) }
             .sumOf { it.amount }
+
+    internal fun remainingBuyTrades(shop: Shop, inventory: Inventory, item: ItemStack): Int {
+        if (shop.buyLimit == 0 || shop.adminShop) return Int.MAX_VALUE
+        val held = countSimilar(inventory, item)
+        return (shop.buyLimit - held).coerceAtLeast(0) / shop.sellAmount
+    }
 
     /** Counts inventory items matching [template] via [ItemStack.isSimilar],
      *  which compares material, damage, and ItemMeta (enchantments, name, lore)

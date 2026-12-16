@@ -30,6 +30,17 @@ class ShopRepositorySqlTest {
     @AfterEach
     fun tearDown() { ds.close() }
 
+    @Test fun `legacy shops have an unlimited default`() {
+        ds.connection.use { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.executeQuery("SELECT dflt_value FROM pragma_table_info('shop_items') WHERE name='buy_limit'").use {
+                    assertTrue(it.next(), "buy_limit missing")
+                    assertEquals("0", it.getString(1))
+                }
+            }
+        }
+    }
+
     @Test fun `upsert and findById round-trips`() {
         val shop = Shop(
             stallId = "stall_01",
@@ -52,6 +63,9 @@ class ShopRepositorySqlTest {
         assertEquals(shop.owner, found.owner)
         assertEquals(shop.signX, found.signX)
         assertEquals(shop.sellItem, found.sellItem)
+        assertEquals(0, found.buyLimit)
+        repo.upsert(found.copy(direction = net.badgersmc.em.domain.shop.SignDirection.BUY, buyLimit = 48))
+        assertEquals(48, repo.findById(found.id)?.buyLimit)
     }
 
     @Test fun `findBySign locates by sign coordinates`() {

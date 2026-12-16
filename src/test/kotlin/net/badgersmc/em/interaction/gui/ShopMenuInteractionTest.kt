@@ -213,6 +213,15 @@ class ShopMenuInteractionTest : ShopMenuFixture() {
         assertEquals(100, current.costAmount)
     }
 
+    @Test fun `buy limit persists only on save`() {
+        current = current.copy(direction = SignDirection.BUY, buyLimit = 63)
+        ShopEditMenu(current, repository, ShopManagementService(repository), lang).open(player)
+        click(16)
+        assertEquals(63, current.buyLimit)
+        click(8)
+        assertEquals(64, current.buyLimit)
+    }
+
     @Test fun `save applies quantity and price through existing service`() {
         ShopEditMenu(current, repository, ShopManagementService(repository), lang).open(player)
         click(2)

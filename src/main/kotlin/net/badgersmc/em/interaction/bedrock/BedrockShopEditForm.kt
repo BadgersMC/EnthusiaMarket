@@ -23,6 +23,7 @@ class BedrockShopEditForm(
 ) : BedrockMenuBase(player, logger, lang) {
 
     override fun buildForm(): CustomForm {
+        val buying = shop.direction == net.badgersmc.em.domain.shop.SignDirection.BUY && !shop.adminShop
         return CustomForm.builder()
             .title(lang.legacy("bedrock.edit.title"))
             .label(lang.legacy("bedrock.edit.label"))
@@ -31,6 +32,9 @@ class BedrockShopEditForm(
             .toggle(lang.legacy("bedrock.edit.toggle_hopper_out"), shop.hopperAllowOut)
             .input(lang.legacy("gui.shop.edit.sell_amount", "amount" to shop.sellAmount), "1", shop.sellAmount.toString())
             .input(lang.legacy("gui.shop.edit.cost", "cost" to shop.costAmount), "1", shop.costAmount.toString())
+            .apply {
+                if (buying) input(lang.legacy("gui.shop.edit.limit_help"), "0", shop.buyLimit.toString())
+            }
             .validResultHandler { response: CustomFormResponse ->
                 val frozen = response.asToggle(1) // index 1 = first toggle
                 val hopperIn = response.asToggle(2)
@@ -38,7 +42,14 @@ class BedrockShopEditForm(
                 val quantity = response.asInput(4)?.toIntOrNull()?.takeIf { it > 0 } ?: return@validResultHandler
                 val price = response.asInput(5)?.toIntOrNull()?.takeIf { it > 0 } ?: return@validResultHandler
 
+                val limit = if (!buying) shop.buyLimit else {
+                    response.asInput(6)?.trim()?.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                        player.sendMessage(lang.legacy("gui.shop.edit.limit_invalid"))
+                        return@validResultHandler
+                    }
+                }
                 val updated = shop.copy(
+                    buyLimit = limit,
                     frozen = frozen,
                     hopperAllowIn = hopperIn,
                     hopperAllowOut = hopperOut,

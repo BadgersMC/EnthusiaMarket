@@ -381,15 +381,15 @@ class ShopRepositorySql(private val ds: DataSource) : ShopRepository {
                  container_world, container_x, container_y, container_z,
                  sell_item, sell_amount, cost_item, cost_amount,
                  trusted, hopper_allow_in, hopper_allow_out, frozen, admin_shop,
-                 direction, search_enabled, sell_material, stock_count)
-                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                 direction, search_enabled, sell_material, stock_count, buy_limit)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                 WHERE NOT EXISTS (
                     SELECT 1 FROM market_moderation_locks WHERE stall_id = ?
                 )
             """.trimIndent()
             conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { ps ->
                 bind(ps, shop)
-                ps.setString(24, shop.stallId)
+                ps.setString(25, shop.stallId)
                 if (ps.executeUpdate() != 1) {
                     throw MarketModerationConflictException(
                         "Stall ${shop.stallId} is reserved for moderation"
@@ -410,8 +410,8 @@ class ShopRepositorySql(private val ds: DataSource) : ShopRepository {
         ds.connection.use { conn ->
             conn.prepareStatement(UPDATE_SQL).use { ps ->
                 bind(ps, shop)
-                ps.setLong(24, shop.id)
-                ps.setString(25, shop.stallId)
+                ps.setLong(25, shop.id)
+                ps.setString(26, shop.stallId)
                 val updated = ps.executeUpdate()
                 if (updated == 0) {
                     ShopModerationFenceQueries.rejectLockedStall(conn, shop.stallId)
@@ -428,7 +428,7 @@ class ShopRepositorySql(private val ds: DataSource) : ShopRepository {
               container_world = ?, container_x = ?, container_y = ?, container_z = ?,
               sell_item = ?, sell_amount = ?, cost_item = ?, cost_amount = ?,
               trusted = ?, hopper_allow_in = ?, hopper_allow_out = ?, frozen = ?, admin_shop = ?,
-              direction = ?, search_enabled = ?, sell_material = ?, stock_count = ?
+              direction = ?, search_enabled = ?, sell_material = ?, stock_count = ?, buy_limit = ?
             WHERE id = ?
               AND NOT EXISTS (
                   SELECT 1 FROM market_moderation_locks l
@@ -464,6 +464,7 @@ class ShopRepositorySql(private val ds: DataSource) : ShopRepository {
         ps.setBoolean(21, shop.searchEnabled)
         ps.setString(22, extractMaterial(shop.sellItem))
         ps.setInt(23, shop.stockCount)
+        ps.setInt(24, shop.buyLimit)
     }
 
     private fun queryCount(sql: String, prep: PreparedStatement.() -> Unit): Int {
@@ -540,6 +541,7 @@ class ShopRepositorySql(private val ds: DataSource) : ShopRepository {
             }.getOrDefault(net.badgersmc.em.domain.shop.SignDirection.SELL),
             searchEnabled = rs.getBoolean("search_enabled"),
             stockCount = rs.getInt("stock_count"),
+            buyLimit = rs.getInt("buy_limit"),
         )
     }
 }

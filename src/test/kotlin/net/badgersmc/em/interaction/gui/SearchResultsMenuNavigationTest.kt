@@ -83,13 +83,21 @@ class SearchResultsMenuNavigationTest {
         assertTrue(directionLabel().contains("direction_any"))
     }
 
-    @Test fun `empty direction transition closes previous results and sends no matches`() {
+    @Test fun `buy only results remain reachable without sellers`() {
+        SearchResultsMenu(listOf(result(1, SignDirection.BUY, 0)), "diamond", lang, stalls).open(player)
+        click(4)
+        assertTrue(directionLabel().contains("direction_buy"))
+        assertEquals(1, resultCount())
+    }
+
+    @Test fun `empty BUY direction cycles back to all without closing`() {
         SearchResultsMenu(listOf(result(1, SignDirection.SELL)), "diamond", lang, stalls).open(player)
         click(4) // ANY -> SELL
         val previous = player.openInventory.topInventory
         click(4) // SELL -> BUY, no BUY shops
         assertNotSame(previous, player.openInventory.topInventory)
-        assertTrue(player.nextMessage()!!.contains("shop.cmd.search.none"))
+        assertTrue(directionLabel().contains("direction_any"))
+        assertEquals(1, resultCount())
     }
 
     @Test fun `hiding empty stock closes previous results and sends stock feedback`() {

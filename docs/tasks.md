@@ -1408,3 +1408,5 @@ The candidate passed the inherited-region scenario on Paper 26.3 with WorldGuard
 - [x] Run a native barrel fixture using the production matcher and real listing serialization.
 - [x] Preserve existing strict fields while comparing the saved and stocked variants on copies.
 - [ ] Obtain hosted CI and verify the affected listing with an ordinary player after authorized activation.
+
+- [x] REQ-437 Verify BUY command, navigation, editor persistence and live single/batch cap enforcement.

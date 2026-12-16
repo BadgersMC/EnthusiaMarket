@@ -1,5 +1,6 @@
 package net.badgersmc.em.websync
 
+import net.badgersmc.em.application.ItemStackMatch
 import net.badgersmc.em.application.ItemStackSerializer
 import net.badgersmc.em.domain.ports.EconomyProvider
 import net.badgersmc.em.domain.ports.GuildProvider
@@ -45,7 +46,7 @@ class ShopAvailabilityCalculator(
         val inventory = containers.inventory(shop) ?: return 0
         val template = deserialize(shop.sellItem) ?: return 0
         val capacityItems = acceptingCapacity(inventory, template)
-        return minOf(funded, capacityItems / shop.sellAmount)
+        return minOf(funded, capacityItems / shop.sellAmount, ItemStackMatch.remainingBuyTrades(shop, inventory, template))
     }
 
     private fun fundedTrades(shop: Shop, stall: Stall): Int {

@@ -108,6 +108,9 @@ class SearchResultsMenu(
                 availabilityLore(buying, trades),
                 lang.msg("gui.shop.search.direction", "direction" to ShopDisplay.directionLabel(shop.direction)),
             )
+            if (buying && shop.buyLimit > 0) {
+                lore += lang.msg("gui.shop.edit.buy_limit", "limit" to shop.buyLimit)
+            }
             if (result.nested) lore += lang.msg("gui.shop.search.contains", "item" to (result.track ?: pretty(result.matchedMaterial)))
             lore += Component.empty()
             if (navigate != null) lore += lang.msg(if (player.hasPermission(ADMIN_PERMISSION)) {
@@ -185,7 +188,10 @@ class SearchResultsMenu(
             lang.msg("gui.shop.search.direction_filter_click"),
         ))) {
             it.isCancelled = true
-            copy(page = 1, mode = mode.next()).open(player, closeOnEmpty = true)
+            val next = generateSequence(mode.next()) { it.next() }
+                .take(SearchMode.entries.size)
+                .first { filter(results, includeOutOfStock, it).isNotEmpty() }
+            copy(page = 1, mode = next).open(player, closeOnEmpty = true)
         }, 4, 0)
         pane.addItem(GuiItem(tickerIcon(visible.map { it.shop })) { it.isCancelled = true }, 5, 0)
         pane.addItem(GuiItem(named(Material.BARRIER, lang.msg("gui.shop.search.close"))) {

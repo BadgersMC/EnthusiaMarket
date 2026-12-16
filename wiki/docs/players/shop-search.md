@@ -17,6 +17,14 @@ Find shops selling what you need — or buying what you have.
 /finditem <item>
 ```
 
+## Sell to a buy stall
+
+Use `/finditem buy` to browse all buy orders, or `/finditem buy diamond` to find stalls buying diamonds. The Shop Type hopper skips directions with no matching results.
+
+To set a purchase limit, select a BUY shop in `/shop edit`. Left-click the chest to raise the limit and right-click to lower it. Hold Shift to change it by 64. Save the edit. On Bedrock, enter the number in the storage limit field and submit. Zero means unlimited.
+
+The limit counts matching items in the container, including items added by hand or hopper. For example, if the limit is 64 and the container holds 52, the shop can buy three batches of four. Removing stock frees room immediately. Trades still require space and funds.
+
 ## Basic search
 
 Type any Minecraft item name or prefix. Tab-complete suggests material names and categories matching your typed prefix, case-insensitively. Existing individual searches continue to work.

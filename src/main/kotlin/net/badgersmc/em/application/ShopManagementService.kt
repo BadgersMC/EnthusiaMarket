@@ -37,6 +37,7 @@ class ShopManagementService(
             sellItem = draft.sellItem, sellAmount = draft.sellAmount, costItem = draft.costItem,
             costAmount = draft.costAmount, hopperAllowIn = draft.hopperAllowIn,
             hopperAllowOut = draft.hopperAllowOut, frozen = draft.frozen, searchEnabled = draft.searchEnabled,
+            buyLimit = draft.buyLimit,
         ))
         return true
     }
@@ -153,7 +154,7 @@ private fun priceChanged(current: Shop, draft: Shop): Boolean =
     current.costAmount != draft.costAmount || current.costItem != draft.costItem
 
 private fun stockChanged(current: Shop, draft: Shop): Boolean =
-    current.sellItem != draft.sellItem || current.sellAmount != draft.sellAmount
+    current.sellItem != draft.sellItem || current.sellAmount != draft.sellAmount || current.buyLimit != draft.buyLimit
 
 private fun controlsChanged(current: Shop, draft: Shop): Boolean =
         current.hopperAllowIn != draft.hopperAllowIn || current.hopperAllowOut != draft.hopperAllowOut ||

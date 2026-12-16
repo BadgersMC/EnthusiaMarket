@@ -77,35 +77,53 @@ object FindItemRegistrar {
                 }.open(player)
             }
 
-            val node: LiteralCommandNode<CommandSourceStack> = Commands.literal("finditem")
-                .requires { src -> src.sender.hasPermission("enthusiamarket.shop.use") }
-                .executes { ctx ->
-                    val player = ctx.source.sender as? Player ?: return@executes 0
-                    directory(player)
-                    1
-                }
-                .then(
-                    RequiredArgumentBuilder.argument<CommandSourceStack, String>("query", MarketSearchArgumentRegistration.argumentType())
-                        .suggests(suggestions)
-                        .executes { ctx ->
-                            val query = StringArgumentType.getString(ctx, "query")
-                            val sender = ctx.source.sender
-                            val player = sender as? Player ?: run {
-                                sender.sendRichMessage("<#FFD0C6>Players only")
-                                return@executes 0
-                            }
-                            val parsed = MarketSearchQuery.parse(query)
-                            if (parsed == null) {
-                                player.sendMessage(lang.msg("shop.cmd.search.unknown_item", "query" to query))
-                                return@executes 0
-                            }
-                            search(player, query, parsed, SearchMode.ANY)
-                            1
-                        }
-                )
-                .build()
-
+            val node = command(suggestions, lang, ::directory) { player, label, query, mode ->
+                search(player, label, query, mode, if (query == null) ::directory else null)
+            }
             event.registrar().register(node, "Search for items in the market")
         }
+    }
+
+    internal fun command(
+        suggestions: SuggestionProvider<CommandSourceStack>,
+        lang: LangService,
+        directory: (Player) -> Unit,
+        search: (Player, String, MarketSearchQuery?, SearchMode) -> Unit,
+    ): LiteralCommandNode<CommandSourceStack> {
+        fun queryArgument(mode: SearchMode) =
+            RequiredArgumentBuilder.argument<CommandSourceStack, String>("query", MarketSearchArgumentRegistration.argumentType())
+                .suggests(suggestions)
+                .executes { ctx ->
+                    val query = StringArgumentType.getString(ctx, "query")
+                    val sender = ctx.source.sender
+                    val player = sender as? Player ?: run {
+                        sender.sendRichMessage("<#FFD0C6>Players only")
+                        return@executes 0
+                    }
+                    val parsed = MarketSearchQuery.parse(query)
+                    if (parsed == null) {
+                        player.sendMessage(lang.msg("shop.cmd.search.unknown_item", "query" to query))
+                        return@executes 0
+                    }
+                    search(player, query, parsed, mode)
+                    1
+                }
+
+        return Commands.literal("finditem")
+            .requires { src -> src.sender.hasPermission("enthusiamarket.shop.use") }
+            .executes { ctx ->
+                val player = ctx.source.sender as? Player ?: return@executes 0
+                directory(player)
+                1
+            }
+            .then(Commands.literal("buy")
+                .executes { ctx ->
+                    val player = ctx.source.sender as? Player ?: return@executes 0
+                    search(player, "Buy Orders", null, SearchMode.BUY)
+                    1
+                }
+                .then(queryArgument(SearchMode.BUY)))
+            .then(queryArgument(SearchMode.ANY))
+            .build()
     }
 }

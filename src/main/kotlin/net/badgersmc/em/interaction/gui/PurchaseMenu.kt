@@ -188,6 +188,7 @@ class PurchaseMenu(
     private fun unavailableReason(summary: Summary): Component {
         val key = when {
             shop.frozen -> "gui.shop.unavailable_frozen"
+            shop.direction == SignDirection.BUY && multiplier > summary.stockTrades -> "gui.shop.buy_limit_full"
             multiplier > summary.stockTrades -> "gui.shop.unavailable_stock"
             shop.direction == SignDirection.SELL -> "gui.shop.unavailable_money"
             else -> "gui.shop.unavailable_items"
@@ -218,6 +219,10 @@ class PurchaseMenu(
         // since the GUI rendered). Prevents the confusing "bought N, rest failed"
         // experience when denormalized stockCount is stale.
         val available = tradeService.availableTrades(shop)
+        if (shop.direction == SignDirection.BUY && available < multiplier) {
+            player.sendMessage(lang.msg("gui.shop.buy_limit_full"))
+            return false
+        }
         if (available <= 0) {
             player.sendMessage(lang.msg("shop.trade.failure", "reason" to "Out of stock"))
             return false
@@ -307,7 +312,8 @@ class PurchaseMenu(
 
     private fun statusItem(summary: Summary): ItemStack = decorated(Material.PAPER,
         lang.msg("gui.shop.purchase_status", "trades" to multiplier), listOf(
-            lang.msg("gui.shop.purchase_stock", "trades" to summary.stockText),
+            lang.msg(if (shop.direction == SignDirection.BUY) "gui.shop.buy_capacity" else "gui.shop.purchase_stock",
+                "trades" to summary.stockText),
             lang.msg("gui.shop.purchase_affordable", "trades" to summary.affordable),
             lang.msg("gui.shop.purchase_receive", "amount" to summary.receivedFor(multiplier)),
             lang.msg("gui.shop.purchase_pay", "amount" to summary.paymentFor(multiplier)),
