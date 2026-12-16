@@ -989,3 +989,8 @@ Market shall preserve ordinary WorldGuard mob restrictions and existing stall en
 ## Saved potion-only stock comparison
 
 WHEN an outgoing potion-only listing is saved and reloaded, Market SHALL count and return otherwise matching potion-only boxes even if serialization left an explicit zero-damage component or an item carries an explicitly empty custom-data compound. This equivalence SHALL apply to comparison copies only. Box color, names, potion kinds and effects, delivery form, counts, positive damage and nonempty custom data SHALL still distinguish stock. Incoming payment and mixed-content boxes retain their existing matching rules.
+
+## REQ-437 Buy order search and stock limits
+
+When a player runs /finditem buy [query], Market shall list only searchable BUY offers for that query or all buy orders when omitted. Direction navigation shall skip empty choices without closing the menu. Existing searches shall retain their grammar.
+When authorized editors set a BUY limit, Market shall persist the maximum matching item count (zero means unlimited). Before transferring items or money, Market shall reject entire purchases exceeding current container capacity under that limit. Withdrawals shall immediately free capacity. SELL and TRADE contracts remain unchanged.

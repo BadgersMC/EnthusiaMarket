@@ -224,6 +224,56 @@ class ContainerTradeServiceTest {
     // ===== BUY: Success =====
 
     @Test
+    fun `buy limit checks live items before each batch and frees capacity after withdrawal`() {
+        val shop = testShop(sellAmount = 3, costAmount = 10).copy(
+            direction = net.badgersmc.em.domain.shop.SignDirection.BUY, buyLimit = 10, stockCount = 0
+        )
+
+        val stallRepo = mockk<StallRepository>(relaxed = true)
+        every { stallRepo.findById(StallId("stall_01")) } returns sampleStall()
+
+        val economy = mockk<EconomyProvider>(relaxed = true)
+        every { economy.balance(ownerUuid) } returns 100L
+        every { economy.withdraw(ownerUuid, 10L) } returns true
+        every { economy.deposit(playerUuid, 10L) } returns true
+
+        val playerInv = mockk<PlayerInventory>(relaxed = true)
+        every { playerInv.containsAtLeast(any<ItemStack>(), any()) } returns true
+
+        val player = mockPlayer(playerInv)
+
+        mockkStatic(Bukkit::class)
+        every { Bukkit.getPlayer(playerUuid) } returns player
+        every { Bukkit.getPluginManager() } returns mockk(relaxed = true)
+
+        val containerInv = mockk<Inventory>(relaxed = true)
+        // addItem returns HashMap<Int, ItemStack>, empty map = success
+        every { containerInv.addItem(any()) } returns hashMapOf()
+
+        val container = mockk<Container>(relaxed = true)
+        every { container.inventory } returns containerInv
+
+        val service = ContainerTradeServiceHarness(
+            stallRepo = stallRepo,
+            economy = economy,
+            mockContainer = container
+        )
+
+        mockkObject(ItemStackMatch)
+        var held = 8
+        every { ItemStackMatch.countSimilar(containerInv, any()) } answers { held }
+        assertEquals(0, service.availableTrades(shop))
+        assertTrue(service.executeBuy(shop, playerUuid) is ContainerTradeResult.Failure)
+        held = 7
+        assertEquals(1, service.availableTrades(shop))
+        assertTrue(service.executeBuyBatch(shop, playerUuid, 2) is ContainerTradeResult.Failure)
+        verify(exactly = 0) { playerInv.removeItem(any()) }
+        verify(exactly = 0) { economy.withdraw(any(), any()) }
+        assertTrue(service.executeBuy(shop, playerUuid) is ContainerTradeResult.Success)
+        verify(exactly = 1) { economy.withdraw(ownerUuid, 10L) }
+    }
+
+    @Test
     fun `executeBuy succeeds when player has item and container has space`() {
         val shop = testShop(costAmount = 50)
 

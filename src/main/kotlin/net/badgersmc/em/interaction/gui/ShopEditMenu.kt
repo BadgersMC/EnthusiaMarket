@@ -40,6 +40,7 @@ class ShopEditMenu(
     private var hopperIn: Boolean = shop.hopperAllowIn
     private var hopperOut: Boolean = shop.hopperAllowOut
     private var frozen: Boolean = shop.frozen
+    private var buyLimit = shop.buyLimit
     private var searchEnabled: Boolean = shop.searchEnabled
 
     override fun open(player: Player) {
@@ -143,6 +144,20 @@ class ShopEditMenu(
             it.isCancelled = true; searchEnabled = !searchEnabled; render(player)
         }, 7, 0)
 
+        if (shop.direction == SignDirection.BUY && !shop.adminShop) {
+            val label = if (buyLimit == 0) lang.raw("gui.shop.edit.no_limit") else buyLimit.toString()
+            pane.addItem(GuiItem(decorated(Material.CHEST, lang.msg("gui.shop.edit.buy_limit", "limit" to label),
+                listOf(lang.msg("gui.shop.edit.limit_click"), lang.msg("gui.shop.edit.limit_help")))) { event ->
+                event.isCancelled = true
+                if (event.isLeftClick || event.isRightClick) {
+                    val step = if (event.isShiftClick) 64L else 1L
+                    buyLimit = (buyLimit + if (event.isLeftClick) step else -step)
+                        .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+                    render(player)
+                }
+            }, 7, 1)
+        }
+
         // Save + delete.
         pane.addItem(GuiItem(decorated(Material.LIME_STAINED_GLASS_PANE, lang.msg("gui.shop.edit.save"))) {
             it.isCancelled = true
@@ -171,7 +186,7 @@ class ShopEditMenu(
         lang.raw(if (enabled) "gui.shop.edit.state_enabled" else "gui.shop.edit.state_disabled")
 
     private fun draft(current: Shop) = applyEdits(current, sellItemB64, sellAmount, costAmount,
-        hopperIn, hopperOut, frozen, searchEnabled, costItemB64)
+        hopperIn, hopperOut, frozen, searchEnabled, costItemB64).copy(buyLimit = buyLimit)
 
     private fun save(player: Player): Boolean {
         val current = shopRepository.findById(shop.id)
