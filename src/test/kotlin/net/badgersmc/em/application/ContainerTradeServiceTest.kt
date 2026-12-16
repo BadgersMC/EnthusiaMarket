@@ -225,51 +225,36 @@ class ContainerTradeServiceTest {
 
     @Test
     fun `buy limit checks live items before each batch and frees capacity after withdrawal`() {
-        val shop = testShop(sellAmount = 3, costAmount = 10).copy(
-            direction = net.badgersmc.em.domain.shop.SignDirection.BUY, buyLimit = 10, stockCount = 0
+        val server = MockBukkit.mock()
+        val player = server.addPlayer()
+        val shop = testShop(sellAmount = 3).copy(
+            direction = net.badgersmc.em.domain.shop.SignDirection.BUY, buyLimit = 10
         )
-
         val stallRepo = mockk<StallRepository>(relaxed = true)
         every { stallRepo.findById(StallId("stall_01")) } returns sampleStall()
-
         val economy = mockk<EconomyProvider>(relaxed = true)
         every { economy.balance(ownerUuid) } returns 100L
         every { economy.withdraw(ownerUuid, 10L) } returns true
-        every { economy.deposit(playerUuid, 10L) } returns true
+        every { economy.deposit(player.uniqueId, 10L) } returns true
+        val item = ItemStack(org.bukkit.Material.DIAMOND)
+        player.inventory.setItem(0, item.clone().apply { amount = 9 })
+        val inventory = server.createInventory(null, 9)
+        inventory.setItem(0, item.clone().apply { amount = 8 })
+        inventory.setItem(1, ItemStack(org.bukkit.Material.STONE, 64))
+        val container = mockk<Container>()
+        every { container.inventory } returns inventory
+        val service = ContainerTradeServiceHarness(stallRepo, economy, mockItemStack = item, mockContainer = container)
 
-        val playerInv = mockk<PlayerInventory>(relaxed = true)
-        every { playerInv.containsAtLeast(any<ItemStack>(), any()) } returns true
-
-        val player = mockPlayer(playerInv)
-
-        mockkStatic(Bukkit::class)
-        every { Bukkit.getPlayer(playerUuid) } returns player
-        every { Bukkit.getPluginManager() } returns mockk(relaxed = true)
-
-        val containerInv = mockk<Inventory>(relaxed = true)
-        // addItem returns HashMap<Int, ItemStack>, empty map = success
-        every { containerInv.addItem(any()) } returns hashMapOf()
-
-        val container = mockk<Container>(relaxed = true)
-        every { container.inventory } returns containerInv
-
-        val service = ContainerTradeServiceHarness(
-            stallRepo = stallRepo,
-            economy = economy,
-            mockContainer = container
-        )
-
-        mockkObject(ItemStackMatch)
-        var held = 8
-        every { ItemStackMatch.countSimilar(containerInv, any()) } answers { held }
         assertEquals(0, service.availableTrades(shop))
-        assertTrue(service.executeBuy(shop, playerUuid) is ContainerTradeResult.Failure)
-        held = 7
+        assertTrue(service.executeBuy(shop, player.uniqueId) is ContainerTradeResult.Failure)
+        inventory.setItem(0, item.clone().apply { amount = 7 })
         assertEquals(1, service.availableTrades(shop))
-        assertTrue(service.executeBuyBatch(shop, playerUuid, 2) is ContainerTradeResult.Failure)
-        verify(exactly = 0) { playerInv.removeItem(any()) }
+        assertTrue(service.executeBuyBatch(shop, player.uniqueId, 2) is ContainerTradeResult.Failure)
+        assertEquals(9, player.inventory.getItem(0)?.amount)
         verify(exactly = 0) { economy.withdraw(any(), any()) }
-        assertTrue(service.executeBuy(shop, playerUuid) is ContainerTradeResult.Success)
+        assertTrue(service.executeBuy(shop, player.uniqueId) is ContainerTradeResult.Success)
+        assertEquals(10, inventory.getItem(0)?.amount)
+        assertEquals(6, player.inventory.getItem(0)?.amount)
         verify(exactly = 1) { economy.withdraw(ownerUuid, 10L) }
     }
 

@@ -993,4 +993,4 @@ WHEN an outgoing potion-only listing is saved and reloaded, Market SHALL count a
 ## REQ-437 Buy order search and stock limits
 
 When a player runs /finditem buy [query], Market shall list only searchable BUY offers for that query or all buy orders when omitted. Direction navigation shall skip empty choices without closing the menu. Existing searches shall retain their grammar.
-When authorized editors set a BUY limit, Market shall persist the maximum matching item count (zero means unlimited). Before transferring items or money, Market shall reject entire purchases exceeding current container capacity under that limit. Withdrawals shall immediately free capacity. SELL and TRADE contracts remain unchanged.
+When authorized editors set a BUY limit, Market shall persist the maximum matching item count (zero means unlimited). Before transferring items or money, Market shall reject entire purchases exceeding current container capacity under that limit. Withdrawals shall immediately free capacity. Website availability shall respect the same limit. SELL and TRADE contracts remain unchanged.

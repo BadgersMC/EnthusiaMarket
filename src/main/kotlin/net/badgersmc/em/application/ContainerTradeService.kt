@@ -96,19 +96,13 @@ open class ContainerTradeService(
         val item = deserializeStack(shop.sellItem) ?: return 0
         val container = getContainer(shop) ?: return 0
         if (shop.direction == net.badgersmc.em.domain.shop.SignDirection.BUY) {
-            return remainingBuyTrades(shop, container.inventory, item)
+            return ItemStackMatch.remainingBuyTrades(shop, container.inventory, item)
         }
         return ItemStackMatch.countStock(container.inventory, item) / shop.sellAmount
     }
 
     private fun unlimitedPreviewStock(shop: Shop): Boolean =
         shop.adminShop || (shop.direction == net.badgersmc.em.domain.shop.SignDirection.BUY && shop.buyLimit == 0)
-
-    private fun remainingBuyTrades(shop: Shop, inventory: Inventory, item: ItemStack): Int {
-        if (shop.buyLimit == 0 || shop.adminShop) return Int.MAX_VALUE
-        val held = ItemStackMatch.countSimilar(inventory, item)
-        return (shop.buyLimit - held).coerceAtLeast(0) / shop.sellAmount
-    }
 
     fun executeBuy(shop: Shop, playerUuid: UUID): ContainerTradeResult =
         executeBuyBatch(shop, playerUuid, 1)
@@ -167,7 +161,7 @@ open class ContainerTradeService(
         } catch (_: ArithmeticException) {
             return ContainerTradeResult.Failure("Trade quantity overflow")
         }
-        if (quantity > remainingBuyTrades(shop, ctx.containerInv, sellStack)) {
+        if (quantity > ItemStackMatch.remainingBuyTrades(shop, ctx.containerInv, sellStack)) {
             return ContainerTradeResult.Failure("This purchase would exceed the shop's buy limit")
         }
         val scaledStack = sellStack.clone().apply { amount = totalAmount }

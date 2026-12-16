@@ -30,7 +30,9 @@ class ShopAvailabilityCalculatorTest {
         every { inventory.storageContents } returns arrayOfNulls(10)
         every { inventory.maxStackSize } returns 64
         val calculator = ShopAvailabilityCalculator(economy, guilds, LoadedContainerAccess { inventory }) { stone }
-        assertEquals(10, calculator.availableTrades(shop(SignDirection.BUY, stock = 999, sellAmount = 2, cost = 10), stall()))
+        val order = shop(SignDirection.BUY, stock = 999, sellAmount = 2, cost = 10)
+        assertEquals(10, calculator.availableTrades(order, stall()))
+        assertEquals(2, calculator.availableTrades(order.copy(buyLimit = 5), stall()))
     }
 
     @Test
