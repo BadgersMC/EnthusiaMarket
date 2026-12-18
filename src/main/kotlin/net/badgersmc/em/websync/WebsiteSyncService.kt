@@ -92,6 +92,8 @@ class WebsiteSyncService(
         }
     }
 
+    internal fun rememberPlayer(id: java.util.UUID, name: String) = projector.names.remember(id, name)
+
     override fun markDirty(stallId: String) {
         if (!Bukkit.isPrimaryThread()) {
             runCatching { Bukkit.getScheduler().runTask(plugin, Runnable { markDirty(stallId) }) }
@@ -220,6 +222,7 @@ class WebsiteSyncService(
             stallIds = canonical.stallIds,
             generation = { generations[it] ?: 0L },
             capture = projector::capture,
+            ready = { projector.ready(it, ::submit, ::main) },
         )
     }
 
@@ -251,7 +254,7 @@ class WebsiteSyncService(
     }
 
     private fun captureStallForSync(id: String): PublicStall? = try {
-        projector.capture(id)
+        if (projector.ready(id, ::submit, ::main)) projector.capture(id) else null
     } catch (_: Exception) {
         errorCategory = "stall_capture"; dirty.remove(id); null
     }

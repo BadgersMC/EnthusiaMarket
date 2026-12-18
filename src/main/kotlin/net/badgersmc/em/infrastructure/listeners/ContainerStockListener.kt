@@ -96,16 +96,19 @@ class ContainerStockListener(
         val shops = cachedShops
         if (shops.isEmpty()) return
         val end = (cursor + batchSize).coerceAtMost(shops.size)
-        for (i in cursor until end) {
+        val started = System.nanoTime()
+        while (cursor < end) {
+            val i = cursor++
+
             try {
                 val shop = shops[i]
-                val inventory = liveContainerInventory(shop) ?: continue
-                refreshOne(shop, inventory)
+                liveContainerInventory(shop)?.let { refreshOne(shop, it) }
             } catch (e: Exception) {
                 log.warning("Stock refresh failed for shop ${shops[i].id}: ${e.message}")
             }
+            if (System.nanoTime() - started >= 2_000_000L) break
         }
-        cursor = if (end >= shops.size) 0 else end
+        if (cursor >= shops.size) cursor = 0
         if (cursor == 0) flushDirtyStock()  // full cycle complete → persist
     }
 

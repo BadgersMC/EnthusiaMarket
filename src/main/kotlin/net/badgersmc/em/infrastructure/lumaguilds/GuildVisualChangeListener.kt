@@ -22,7 +22,10 @@ class GuildVisualChangeListener(
     }
 
     @EventHandler
-    fun onPlayerJoin(event: PlayerJoinEvent) = markPlayerStalls(event.player.uniqueId)
+    fun onPlayerJoin(event: PlayerJoinEvent) {
+        websiteSync.rememberPlayer(event.player.uniqueId, event.player.name)
+        markPlayerStalls(event.player.uniqueId)
+    }
 
     internal fun markGuildStalls(guildId: UUID) {
         val id = guildId.toString()

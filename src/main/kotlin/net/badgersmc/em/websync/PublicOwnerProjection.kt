@@ -10,7 +10,7 @@ import java.util.UUID
 class PublicOwnerProjection(
     private val guilds: GuildProvider,
     private val avatars: PublicOwnerAvatarResolver = PublicOwnerAvatarResolver(),
-    private val playerName: (UUID) -> String? = { Bukkit.getOfflinePlayer(it).name },
+    private val playerName: (UUID) -> String? = { Bukkit.getPlayer(it)?.name },
 ) {
     data class Result(val owner: PublicOwner, val unresolved: Boolean)
 
