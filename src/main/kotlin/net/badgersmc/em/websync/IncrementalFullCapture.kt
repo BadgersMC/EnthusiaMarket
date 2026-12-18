@@ -6,6 +6,7 @@ class IncrementalFullCapture(
     private val capture: (String) -> PublicStall,
     private val maximumPerTick: Int = 1,
     private val timeBudgetNanos: Long = 2_000_000,
+    private val ready: (String) -> Boolean = { true },
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
     private var cursor = 0
@@ -17,7 +18,9 @@ class IncrementalFullCapture(
         val started = nanoTime()
         var processed = 0
         while (canProcess(processed, started)) {
-            val id = stallIds[cursor++]
+            val id = stallIds[cursor]
+            if (!ready(id)) break
+            cursor++
             stalls += capture(id)
             capturedGenerations[id] = generation(id)
             processed++

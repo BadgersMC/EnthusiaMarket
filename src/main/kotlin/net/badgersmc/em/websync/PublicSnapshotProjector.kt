@@ -10,6 +10,7 @@ import net.badgersmc.em.domain.stall.StallId
 import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.em.domain.stall.StallState
 import org.bukkit.Bukkit
+import java.util.UUID
 
 class PublicSnapshotProjector(
     private val stalls: StallRepository,
@@ -21,8 +22,23 @@ class PublicSnapshotProjector(
     private val config: EnthusiaMarketConfig,
     private val items: PublicItemSerializer = PublicItemSerializer(),
     avatars: PublicOwnerAvatarResolver = PublicOwnerAvatarResolver(),
-    private val ownerProjection: PublicOwnerProjection = PublicOwnerProjection(guilds, avatars),
+    ownerProjection: PublicOwnerProjection? = null,
 ) {
+    internal val names = websiteNames()
+    private val ownerProjection = ownerProjection ?: PublicOwnerProjection(guilds, avatars, names::peek)
+
+    internal fun ready(id: String, submit: (() -> Unit) -> Boolean, main: (() -> Unit) -> Unit): Boolean {
+        val stall = stalls.findById(StallId(id)) ?: return true
+        val ids = buildSet {
+            if (stall.owner.type == net.badgersmc.em.domain.stall.OwnerType.SOLO) {
+                runCatching { UUID.fromString(stall.owner.id) }.getOrNull()?.let(::add)
+            }
+            addAll(stall.members)
+            shops.findByStall(id).forEach { add(it.owner) }
+        }
+        return names.ready(ids, submit, main)
+    }
+
     data class ValidationResult(val errors: List<String>, val diagnostics: List<String>)
     data class Diagnostics(
         var unresolvedOwners: Int = 0,
@@ -57,7 +73,7 @@ class PublicSnapshotProjector(
             runCatching {
                 val sell = ItemStackSerializer.deserialize(shop.sellItem) ?: error("sell_item")
                 val cost = ItemStackSerializer.deserialize(shop.costItem) ?: error("cost_item")
-                val resolvedShopName = Bukkit.getOfflinePlayer(shop.owner).name
+                val resolvedShopName = names.peek(shop.owner)
                 if (resolvedShopName == null) diagnostics.unresolvedOwners++
                 val shopName = PublicNameResolver.player(shop.owner) { resolvedShopName }
                 val available = availability.availableTrades(shop, stall)
@@ -79,7 +95,7 @@ class PublicSnapshotProjector(
         }
         if (stall.members.size > 256) error("member_count_limit")
         val members = stall.members.mapNotNull { member ->
-            PublicNameResolver.delegatedMember(member) { Bukkit.getOfflinePlayer(it).name }
+            PublicNameResolver.delegatedMember(member, names::peek)
                 ?.take(64) ?: run { diagnostics.unresolvedMembers++; null }
         }.distinct().sorted().take(256)
         val projectedOwner = ownerProjection.project(stall.owner)

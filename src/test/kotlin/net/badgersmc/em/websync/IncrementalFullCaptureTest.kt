@@ -7,6 +7,21 @@ import kotlin.test.assertTrue
 
 class IncrementalFullCaptureTest {
     @Test
+    fun `pending names hold the cursor and generation until the stall is ready`() {
+        var ready = false
+        val capture = IncrementalFullCapture(listOf("stall1"), { if (ready) 2L else 1L }, ::stall, ready = { ready })
+        assertEquals(0, capture.tick())
+        assertFalse(capture.complete)
+        assertTrue(capture.stalls.isEmpty())
+        assertTrue(capture.capturedGenerations.isEmpty())
+        ready = true
+        assertEquals(1, capture.tick())
+        assertTrue(capture.complete)
+        assertEquals(2L, capture.capturedGenerations["stall1"])
+        assertEquals(1, capture.stalls.size)
+    }
+
+    @Test
     fun `full capture processes one stall per tick and never zero from exhausted budget`() {
         var clock = 10L
         val capture = IncrementalFullCapture(
