@@ -4,7 +4,11 @@ import io.papermc.paper.event.player.PlayerOpenSignEvent
 import com.sk89q.worldedit.bukkit.BukkitAdapter
 import com.sk89q.worldguard.WorldGuard
 import net.badgersmc.em.domain.ports.GuildProvider
+import net.badgersmc.em.domain.stall.GuildStallAccessRules
+import net.badgersmc.em.domain.stall.Stall
+import net.badgersmc.em.domain.stall.StallCapability
 import net.badgersmc.em.domain.stall.StallRepository
+import net.badgersmc.em.infrastructure.worldguard.StallRegionComponentId
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
 import org.bukkit.entity.Entity
@@ -32,12 +36,28 @@ open class StallVisitorProtectionListener(
 ) : Listener {
     protected open fun mayModify(player: Player, location: Location): Boolean {
         if (player.hasPermission("enthusiamarket.admin")) return true
-        cachedRegions?.let { return it.at(location).all { stall -> stall.canManage(player.uniqueId, guilds) } }
-        val world = location.world ?: return false
-        val manager = WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world)) ?: return true
-        return manager.getApplicableRegions(BukkitAdapter.asBlockVector(location)).mapNotNull {
-            stalls.findByRegion(world.name, it.id)
-        }.all { it.canManage(player.uniqueId, guilds) }
+        return locateStalls(location)?.all { it.canManage(player.uniqueId, guilds) } == true
+    }
+
+    private fun mayEditSign(player: Player, location: Location): Boolean {
+        if (player.hasPermission("enthusiamarket.admin")) return true
+        if (accessListener?.allowed(player, location, StallCapability.STOCK) == false) return false
+        val actor = player.uniqueId
+        return locateStalls(location)?.all {
+            it.canManage(actor, guilds) ||
+                GuildStallAccessRules.allows(it, actor, guilds, GuildProvider.GuildPermission.EDIT_SHOP_STOCK)
+        } == true
+    }
+
+    private fun locateStalls(location: Location): List<Stall>? {
+        cachedRegions?.let { return it.at(location) }
+        val world = location.world ?: return null
+        val manager = WorldGuard.getInstance().platform.regionContainer.get(BukkitAdapter.adapt(world)) ?: return emptyList()
+        return manager.getApplicableRegions(BukkitAdapter.asBlockVector(location)).asSequence()
+            .map { StallRegionComponentId.root(it.id) }
+            .distinct()
+            .mapNotNull { stalls.findByRegion(world.name, it) }
+            .toList()
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -50,13 +70,13 @@ open class StallVisitorProtectionListener(
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onOpenSign(event: PlayerOpenSignEvent) {
-        if (!mayModify(event.player, event.sign.location)) event.isCancelled = true
+        if (!mayEditSign(event.player, event.sign.location)) event.isCancelled = true
     }
 
     // Run before Market's normal-priority sign registration handlers.
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     fun onCommitSign(event: SignChangeEvent) {
-        if (!mayModify(event.player, event.block.location)) event.isCancelled = true
+        if (!mayEditSign(event.player, event.block.location)) event.isCancelled = true
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

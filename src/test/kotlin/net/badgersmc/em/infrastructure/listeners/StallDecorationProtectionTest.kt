@@ -6,6 +6,7 @@ import io.mockk.verify
 import io.papermc.paper.event.player.PlayerOpenSignEvent
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.stall.Stall
+import net.badgersmc.em.domain.stall.OwnerRef
 import org.bukkit.Location
 import org.bukkit.block.BlockFace
 import org.bukkit.entity.GlowItemFrame
@@ -38,6 +39,7 @@ class StallDecorationProtectionTest {
         every { regions.at(position) } returns listOf(stall)
         every { regions.at(support) } returns listOf(stall)
         every { stall.canManage(actorId, guilds) } returns false
+        every { stall.isActiveGuildStall() } returns false
     }
 
     private fun openSign() = mockk<PlayerOpenSignEvent>(relaxed = true) {
@@ -70,6 +72,18 @@ class StallDecorationProtectionTest {
         val outsideEdit = changeSign()
         listener.onCommitSign(outsideEdit)
         verify(exactly = 0) { outsideEdit.isCancelled = any() }
+    }
+
+    @Test fun `stock editors keep decorative sign access without gaining shop management`() {
+        every { stall.isActiveGuildStall() } returns true
+        every { stall.owner } returns OwnerRef.guild("fixture-guild")
+        every { guilds.isMember(actorId, "fixture-guild") } returns true
+        every { guilds.hasShopPermission(actorId, "fixture-guild", GuildProvider.GuildPermission.EDIT_SHOP_STOCK) } returns true
+
+        val sign = changeSign()
+        listener.onCommitSign(sign)
+        verify(exactly = 0) { sign.isCancelled = any() }
+        verify(exactly = 1) { stall.canManage(actorId, guilds) }
     }
 
     @Test fun `sign authorization precedes registration and respects existing event denial`() {
