@@ -55,7 +55,7 @@ open class SignPlaceListener(
     private val signRenderer: ShopSignRenderer,
 ) : Listener {
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     @Suppress("LongMethod", "CyclomaticComplexMethod", "ReturnCount", "ComplexCondition")
     fun onSignPlace(event: SignChangeEvent) {
         val player = event.player
