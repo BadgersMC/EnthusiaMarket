@@ -34,6 +34,17 @@ class ShopCreationStallLookupTest {
     }
 
     @Test
+    fun `approved floor and interior pieces resolve to the same registered stall`() {
+        every { stalls.findByRegion("world", "stall29") } returns stall
+
+        assertSame(stall, resolveShopCreationStall("world", sequenceOf("stall29__floor_0000", "market"), stalls))
+        assertSame(stall, resolveShopCreationStall("world", sequenceOf("stall29__air_0003", "market"), stalls))
+        assertNull(resolveShopCreationStall("world", sequenceOf("stall99__floor_0000", "market"), stalls))
+        assertNull(resolveShopCreationStall("other_world", sequenceOf("stall29__floor_0000", "market"), stalls))
+        assertNull(resolveShopCreationStall("world", sequenceOf("market"), stalls))
+    }
+
+    @Test
     fun `standalone stall and unregistered regions keep their existing behavior`() {
         every { stalls.findByRegion("world", "stall51") } returns stall
 
