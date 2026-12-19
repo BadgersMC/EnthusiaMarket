@@ -1,15 +1,22 @@
 package net.badgersmc.em.infrastructure.listeners
 
+import io.papermc.paper.event.player.PlayerOpenSignEvent
 import com.sk89q.worldedit.bukkit.BukkitAdapter
 import com.sk89q.worldguard.WorldGuard
 import net.badgersmc.em.domain.ports.GuildProvider
 import net.badgersmc.em.domain.stall.StallRepository
 import net.badgersmc.nexus.annotations.Component
 import org.bukkit.Location
+import org.bukkit.entity.Entity
+import org.bukkit.entity.ItemFrame
 import org.bukkit.entity.Player
+import org.bukkit.entity.Projectile
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.event.block.SignChangeEvent
+import org.bukkit.event.entity.EntityDamageByEntityEvent
+import org.bukkit.event.hanging.HangingBreakByEntityEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerTakeLecternBookEvent
 import org.bukkit.event.inventory.InventoryClickEvent
@@ -35,9 +42,49 @@ open class StallVisitorProtectionListener(
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onEntity(event: PlayerInteractEntityEvent) {
-        if (event.rightClicked is org.bukkit.entity.ArmorStand || event.rightClicked is org.bukkit.entity.ItemFrame) {
-            if (!mayModify(event.player, event.rightClicked.location)) event.isCancelled = true
+        when (val entity = event.rightClicked) {
+            is ItemFrame -> if (!mayModifyFrame(event.player, entity)) event.isCancelled = true
+            is org.bukkit.entity.ArmorStand -> if (!mayModify(event.player, entity.location)) event.isCancelled = true
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onOpenSign(event: PlayerOpenSignEvent) {
+        if (!mayModify(event.player, event.sign.location)) event.isCancelled = true
+    }
+
+    // Run before Market's normal-priority sign registration handlers.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    fun onCommitSign(event: SignChangeEvent) {
+        if (!mayModify(event.player, event.block.location)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onFrameDamage(event: EntityDamageByEntityEvent) {
+        val frame = event.entity as? ItemFrame ?: return
+        val player = playerSource(event.damageSource.causingEntity) ?: playerSource(event.damager) ?: return
+        if (!mayModifyFrame(player, frame)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onFrameBreak(event: HangingBreakByEntityEvent) {
+        val frame = event.entity as? ItemFrame ?: return
+        val player = playerSource(event.damageSource.causingEntity) ?: playerSource(event.remover) ?: return
+        if (!mayModifyFrame(player, frame)) event.isCancelled = true
+    }
+
+    private fun mayModifyFrame(player: Player, frame: ItemFrame): Boolean {
+        val position = frame.location
+        if (!mayModify(player, position)) return false
+        val face = frame.attachedFace
+        val support = position.clone().add(face.modX.toDouble(), face.modY.toDouble(), face.modZ.toDouble())
+        return mayModify(player, support)
+    }
+
+    private fun playerSource(entity: Entity?): Player? = when (entity) {
+        is Player -> entity
+        is Projectile -> entity.shooter as? Player
+        else -> null
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
