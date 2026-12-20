@@ -36,6 +36,8 @@ open class StallVisitorProtectionListener(
 ) : Listener {
     protected open fun mayModify(player: Player, location: Location): Boolean {
         if (player.hasPermission("enthusiamarket.admin")) return true
+        // Ownership alone can be stale during a refresh or moderation lock.
+        if (accessListener?.allowed(player, location, StallCapability.STOCK) == false) return false
         return locateStalls(location)?.all { it.canManage(player.uniqueId, guilds) } == true
     }
 

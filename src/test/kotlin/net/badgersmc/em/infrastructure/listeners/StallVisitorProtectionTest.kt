@@ -42,4 +42,20 @@ class StallVisitorProtectionTest {
         listener.onTakeBook(event)
         verify { event.isCancelled = true }
     }
+    @Test fun `a stale manager snapshot cannot authorize decoration changes`() {
+        val access = mockk<StallAccessListener>()
+        val regions = mockk<StallAccessRegions>()
+        val player = mockk<Player>(relaxed = true)
+        val pos = mockk<Location>()
+        val stall = mockk<net.badgersmc.em.domain.stall.Stall>()
+        every { regions.at(pos) } returns listOf(stall)
+        every { stall.canManage(any(), any()) } returns true
+        every { access.allowed(player, pos, net.badgersmc.em.domain.stall.StallCapability.STOCK) } returns false
+        val guard = object : StallVisitorProtectionListener(mockk(), mockk(), access, regions) {
+            fun check() = mayModify(player, pos)
+        }
+        kotlin.test.assertFalse(guard.check())
+        every { access.allowed(player, pos, net.badgersmc.em.domain.stall.StallCapability.STOCK) } returns true
+        kotlin.test.assertTrue(guard.check())
+    }
 }
