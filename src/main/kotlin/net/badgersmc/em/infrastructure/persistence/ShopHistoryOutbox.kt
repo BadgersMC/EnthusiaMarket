@@ -33,6 +33,11 @@ internal class ShopHistoryOutbox(
         val id = UUID.randomUUID()
         val payload = ByteArrayOutputStream().also { buffer ->
             DataOutputStream(buffer).use { output ->
+                // Version 5 wraps an unchanged v1-v4 payload with the optional sale snapshot.
+                tx.contents?.let {
+                    output.writeInt(5)
+                    output.writeUTF(it)
+                }
                 output.writeInt(if (attribution == null) 1 else if (attribution.awardOwner == null) 3 else 4)
                 output.writeUTF(id.toString())
                 output.writeLong(tx.shopId)
@@ -107,14 +112,16 @@ internal class ShopHistoryOutbox(
             "History checksum mismatch: ${path.fileName}"
         }
         return DataInputStream(ByteArrayInputStream(payload)).use { input ->
-            val version = input.readInt()
+            val header = input.readInt()
+            val contents = if (header == 5) input.readUTF() else null
+            val version = if (header == 5) input.readInt() else header
             require(version in 1..4) { "Unsupported history record version" }
             val id = UUID.fromString(input.readUTF())
             require(path.fileName.toString() == "$id.pending") { "History recording id mismatch" }
             val base = ShopTransaction(
                 shopId = input.readLong(), owner = UUID.fromString(input.readUTF()), buyer = UUID.fromString(input.readUTF()),
                 direction = SignDirection.valueOf(input.readUTF()), item = input.readUTF(), quantity = input.readInt(),
-                totalPrice = input.readLong(), createdAt = input.readLong(), notified = input.readBoolean(),
+                totalPrice = input.readLong(), createdAt = input.readLong(), notified = input.readBoolean(), contents = contents,
             )
             val attribution = readAttribution(input, version)
             require(input.available() == 0) { "Unexpected trailing history data" }

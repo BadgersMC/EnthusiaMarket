@@ -4,6 +4,7 @@ import net.badgersmc.em.domain.shop.ShopTransaction
 import net.badgersmc.em.domain.shop.ShopTransactionRepository
 import net.badgersmc.em.domain.shop.ShopHistoryWindow
 import net.badgersmc.nexus.i18n.LangService
+import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.command.CommandSender
@@ -54,10 +55,18 @@ internal class ShopHistoryMessages(
             nameKey = "seller"
             counterpart = row.owner
         }
-        player.sendMessage(lang.msg(
-            key, "when" to whenText, "qty" to row.quantity, "item" to row.item,
+        val lines = row.contents?.lines().orEmpty()
+        val label = if (lines.isEmpty()) row.item else {
+            val summary = lines.take(2).joinToString(", ")
+            val more = if (lines.size > 2) " +${lines.size - 2} more" else ""
+            val unit = if (row.quantity > 1) " each" else ""
+            "${row.item.replace('_', ' ')} ($summary$more$unit)"
+        }
+        val message = lang.msg(
+            key, "when" to whenText, "qty" to row.quantity, "item" to label,
             "price" to row.totalPrice, nameKey to (Bukkit.getOfflinePlayer(counterpart).name ?: "Unknown"),
-        ))
+        )
+        player.sendMessage(if (row.contents == null) message else message.hoverEvent(Component.text(row.contents)))
     }
 
     companion object {

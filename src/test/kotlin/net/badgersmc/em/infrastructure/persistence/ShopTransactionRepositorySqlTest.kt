@@ -36,6 +36,15 @@ class ShopTransactionRepositorySqlTest {
         item = "diamond", quantity = 5, totalPrice = 100, createdAt = createdAt, notified = notified,
     )
 
+    @Test fun `container contents survive SQL history without changing the price ticker`() {
+        val repo = ShopTransactionRepositorySql(ds)
+        val row = tx(UUID.randomUUID(), 1000).copy(item = "bundle", contents = "5x Diamond")
+        repo.record(row)
+        assertEquals(row.contents, repo.findByOwnerOrBuyer(row.owner, 10, 0).single().contents)
+        assertEquals(row.contents, repo.findByOwnerOrBuyer(row.buyer, 10, 0).single().contents)
+        assertEquals(null, repo.avgPriceInWindow("diamond", 0, 2000))
+    }
+
     @Test fun `diamond ticker counts recorded sales regardless of material casing`() {
         val repo = ShopTransactionRepositorySql(ds)
         val now = System.currentTimeMillis()

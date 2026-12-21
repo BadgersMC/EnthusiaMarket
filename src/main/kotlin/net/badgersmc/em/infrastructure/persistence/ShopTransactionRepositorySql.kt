@@ -79,8 +79,8 @@ class ShopTransactionRepositorySql(private val ds: DataSource) : ShopTransaction
     private fun insert(c: java.sql.Connection, tx: ShopTransaction, attribution: ShopSaleAttribution? = null): ShopTransaction {
             c.prepareStatement(
                 """INSERT INTO shop_transactions
-                   (shop_id, owner, buyer, direction, item, quantity, total_price, created_at, notified, sale_stall_id, sale_guild_id)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (shop_id, owner, buyer, direction, item, quantity, total_price, created_at, notified, sale_stall_id, sale_guild_id, item_contents)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 java.sql.Statement.RETURN_GENERATED_KEYS,
             ).use { ps ->
                 ps.setLong(1, tx.shopId)
@@ -94,6 +94,7 @@ class ShopTransactionRepositorySql(private val ds: DataSource) : ShopTransaction
                 ps.setBoolean(9, tx.notified)
                 ps.setString(10, attribution?.stallId)
                 ps.setString(11, attribution?.guildId?.toString())
+                ps.setString(12, tx.contents)
                 ps.executeUpdate()
                 val id = ps.generatedKeys.use {
                     if (it.next()) it.getLong(1)
@@ -243,6 +244,7 @@ class ShopTransactionRepositorySql(private val ds: DataSource) : ShopTransaction
         buyer = UUID.fromString(rs.getString("buyer")),
         direction = SignDirection.valueOf(rs.getString("direction")),
         item = rs.getString("item"),
+        contents = rs.getString("item_contents"),
         quantity = rs.getInt("quantity"),
         totalPrice = rs.getLong("total_price"),
         createdAt = rs.getLong("created_at"),

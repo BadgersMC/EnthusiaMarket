@@ -35,6 +35,7 @@ class ShopHistoryCommandRegistrationTest {
     @Test fun `history keeps legacy paging and exposes today all and range`() {
         WebsiteSyncSecretArgumentRegistration.register()
         MarketSearchArgumentRegistration.register()
+        GuildBidArgumentRegistration.register()
         val definitions = PaperCommandScanner().scanCommands(
             "net.badgersmc.em.infrastructure.commands", javaClass.classLoader,
         )
@@ -75,6 +76,7 @@ class ShopHistoryCommandRegistrationTest {
     private fun dispatcher(): CommandDispatcher<CommandSourceStack> {
         WebsiteSyncSecretArgumentRegistration.register()
         MarketSearchArgumentRegistration.register()
+        GuildBidArgumentRegistration.register()
         val definition = PaperCommandScanner().scanCommands(
             "net.badgersmc.em.infrastructure.commands", javaClass.classLoader,
         ).single { it.annotation.name == "shop" }

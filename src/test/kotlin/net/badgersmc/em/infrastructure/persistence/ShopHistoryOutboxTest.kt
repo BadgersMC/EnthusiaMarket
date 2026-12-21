@@ -25,6 +25,15 @@ class ShopHistoryOutboxTest {
     private val sale = ShopTransaction(shopId = 42, owner = UUID.randomUUID(), buyer = UUID.randomUUID(),
         direction = SignDirection.SELL, item = "diamond", quantity = 3, totalPrice = 300, createdAt = 12345)
 
+    @Test fun `container summary survives a durable retry`() {
+        val repository = mockk<ShopTransactionRepository>()
+        val row = sale.copy(item = "blue_shulker_box", contents = "64x Diamond")
+        val id = ShopHistoryOutbox(directory, repository).append(row)
+        every { repository.recordOnce(id, row) } returns Unit
+        ShopHistoryOutbox(directory, repository).drain()
+        verify(exactly = 1) { repository.recordOnce(id, row) }
+    }
+
     @Test fun `unattributed records retain version one format for older readers`() {
         val repository = mockk<ShopTransactionRepository>()
         val id = ShopHistoryOutbox(directory, repository).append(sale)

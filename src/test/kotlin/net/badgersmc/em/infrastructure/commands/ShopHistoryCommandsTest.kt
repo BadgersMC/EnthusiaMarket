@@ -38,6 +38,22 @@ class ShopHistoryCommandsTest {
 
     @AfterTest fun cleanUp() = unmockkAll()
 
+    @Test fun `both sides see a compact container label and complete hover`() {
+        val other = UUID.randomUUID()
+        val contents = "5x Diamond\n2x Gold Ingot\n1x Stick"
+        val row = ShopTransaction(1, 1, viewer, other, SignDirection.SELL, "bundle", 2, 10, 0, contents = contents)
+        every { repo.findByOwnerOrBuyer(viewer, 11, 0) } returns listOf(row, row.copy(owner = other, buyer = viewer))
+        mockkStatic(Bukkit::class)
+        val counterpart = mockk<OfflinePlayer>().also { every { it.name } returns "Other" }
+        every { Bukkit.getOfflinePlayer(other) } returns counterpart
+        ShopHistoryMessages(lang, ZoneOffset.UTC, repo).read(player, 1, ShopHistorySelection(null, "/shop history", "All"))
+        for ((key, side) in listOf("sold" to "buyer", "bought" to "seller")) {
+            verify { lang.msg("shop.history.$key", "when" to "01-01 00:00", "qty" to 2,
+                "item" to "bundle (5x Diamond, 2x Gold Ingot +1 more each)", "price" to 10L, side to "Other") }
+        }
+        verify(exactly = 2) { player.sendMessage(Component.empty().hoverEvent(Component.text(contents))) }
+    }
+
     @Test fun `range passes bounded window and preserves dates on next page`() {
         val window = ShopHistoryWindow(
             Instant.parse("2026-10-01T00:00:00Z").toEpochMilli(),

@@ -45,6 +45,7 @@ open class ShopTransactionRecorder(
         buyer = event.buyer.uniqueId,
         direction = event.direction,
         item = event.item.type.name.lowercase(),
+        contents = historyContents(event.item),
         quantity = event.quantity,
         totalPrice = event.grossPayment ?: event.pricePaid.toLong(),
         createdAt = System.currentTimeMillis(),

@@ -27,6 +27,40 @@ class ShopSaleNotificationRecordingTest {
     @BeforeEach fun setup() { server = MockBukkit.mock() }
     @AfterEach fun cleanup() { MockBukkit.unmock() }
 
+    @Test fun `colored shulkers group mixed stacks and ignore empty slots`() {
+        val box = mockk<ItemStack>()
+        val meta = mockk<org.bukkit.inventory.meta.BlockStateMeta>()
+        val state = mockk<org.bukkit.block.ShulkerBox>()
+        every { box.type } returns Material.BLUE_SHULKER_BOX
+        every { box.itemMeta } returns meta
+        every { meta.blockState } returns state
+        val inventory = mockk<org.bukkit.inventory.Inventory>()
+        every { state.inventory } returns inventory
+        every { inventory.contents } returns arrayOf(ItemStack(Material.GOLD_INGOT, 2), null,
+            ItemStack(Material.DIAMOND), ItemStack(Material.GOLD_INGOT, 3))
+        assertEquals("5x Gold Ingot\n1x Diamond", historyContents(box))
+        every { inventory.contents } returns emptyArray()
+        assertEquals("Empty", historyContents(box))
+        every { box.itemMeta } throws IllegalStateException("Cannot read")
+        assertEquals(null, historyContents(box))
+        assertEquals(null, historyContents(ItemStack(Material.DIAMOND)))
+    }
+
+    @Test fun `history snapshots grouped bundle contents and preserves the traded material`() {
+        val storage = mockk<ShopHistoryStorage>()
+        val transaction = slot<ShopTransaction>()
+        every { storage.record(capture(transaction)) } returns Unit
+        val bundle = mockk<ItemStack>()
+        every { bundle.type } returns Material.BUNDLE
+        val meta = mockk<org.bukkit.inventory.meta.BundleMeta>()
+        every { bundle.itemMeta } returns meta
+        every { meta.items } returns listOf(ItemStack(Material.DIAMOND, 3), ItemStack(Material.DIAMOND, 2))
+        val event = PostShopTransactionEvent(server.addPlayer(), UUID.randomUUID(), bundle, 1, 100.0)
+        ShopTransactionRecorder(storage, EnthusiaMarketConfig()).onTransaction(event)
+        assertEquals("bundle", transaction.captured.item)
+        assertEquals("5x Diamond", transaction.captured.contents)
+    }
+
     @Test fun `event captures sale-time stall and guild separately from transaction`() {
         val storage = mockk<ShopHistoryStorage>()
         val attribution = slot<ShopSaleAttribution>()

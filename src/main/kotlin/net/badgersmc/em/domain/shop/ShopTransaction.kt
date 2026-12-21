@@ -14,4 +14,5 @@ data class ShopTransaction(
     val totalPrice: Long,
     val createdAt: Long,     // epoch millis
     val notified: Boolean = false,
+    val contents: String? = null, // one grouped material per line, per container
 )
